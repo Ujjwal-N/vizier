@@ -24,3 +24,6 @@ dist/
 models/
 *.gguf
 *.safetensors
+
+# Experiment outputs
+data/

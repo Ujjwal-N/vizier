@@ -1,0 +1,193 @@
+"""Local registry for derived position datasets.
+
+Each dataset is materialized from the immutable game dump by a reproducible spec
+(filters + sampling + seed) and recorded in `registry.json` with tags and a note of the
+source games dump (partitions + shard count). Datasets can be listed, shown, and deleted.
+
+Usage:
+  registry.py create <name> [--min-elo N] [--max-elo N] [--time-control 300+0]
+      [--has-eval] [--per-game N]
+      [--max-games N] [--max-positions N] [--seed N] [--tags a,b]
+  registry.py list [--tag T]
+  registry.py show <name>
+  registry.py delete <name>
+"""
+
+import argparse
+import json
+import shutil
+from collections.abc import Iterator
+from datetime import datetime
+from pathlib import Path
+
+import config
+import prepare
+
+_REGISTRY = config.REGISTRY_FILE
+
+
+def _load() -> list[dict]:
+    return json.loads(_REGISTRY.read_text()) if _REGISTRY.exists() else []
+
+
+def _save(registry: list[dict]) -> None:
+    _REGISTRY.write_text(json.dumps(registry, indent=2))
+
+
+def _find(registry: list[dict], name: str) -> dict | None:
+    return next((r for r in registry if r["name"] == name), None)
+
+
+def _dataset_dir(name: str) -> Path:
+    return config.POSITIONS_DIR / name
+
+
+def get(name: str) -> dict | None:
+    """Public lookup used by the harness."""
+    return _find(_load(), name)
+
+
+def iter_dataset(name: str, limit: int | None = None) -> Iterator[prepare.PositionRow]:
+    """Yield the position rows of a registered dataset (dicts with metadata inlined)."""
+    if get(name) is None:
+        raise ValueError(f"unknown dataset: {name}")
+    yield from prepare.read_positions(str(_dataset_dir(name)), limit)
+
+
+def _parse_tags(tags: str | None) -> list[str]:
+    return [t.strip() for t in tags.split(",") if t.strip()] if tags else []
+
+
+def _source() -> dict:
+    """Lightweight note of which games dump the dataset was built from."""
+    manifest = config.GAMES_DIR / "manifest.json"
+    if not manifest.exists():
+        return {"partitions": [], "n_files": 0}
+    m = json.loads(manifest.read_text())
+    return {"partitions": m.get("partitions", []), "n_files": m.get("n_files", 0)}
+
+
+def cmd_create(args: argparse.Namespace) -> None:
+    registry = _load()
+    if _find(registry, args.name):
+        raise SystemExit(
+            f"dataset '{args.name}' already exists (delete it or pick another name)"
+        )
+    filters: prepare.Filters = {
+        "min_elo": args.min_elo,
+        "max_elo": args.max_elo,
+        "time_control": args.time_control,
+        "has_eval": args.has_eval,
+    }
+    sampling: prepare.Sampling = {
+        "per_game": args.per_game,
+        "ply_min": args.ply_min,
+    }
+    out_dir = _dataset_dir(args.name)
+    print(f"Materializing '{args.name}' ...")
+    stats = prepare.materialize(
+        out_dir,
+        filters=filters,
+        sampling=sampling,
+        seed=args.seed,
+        max_games=args.max_games,
+        max_positions=args.max_positions,
+    )
+    record = {
+        "name": args.name,
+        "tags": _parse_tags(args.tags),
+        "spec": {
+            "filters": filters,
+            "sampling": sampling,
+            "seed": args.seed,
+            "max_games": args.max_games,
+            "max_positions": args.max_positions,
+        },
+        "source": _source(),
+        "stats": stats,
+        "created_at": datetime.now().isoformat(timespec="seconds"),
+    }
+    registry.append(record)
+    _save(registry)
+    print(
+        f"Created '{args.name}': {stats['n_positions']:,} positions from "
+        f"{stats['n_games']:,} games in {stats['n_shards']} shard(s)."
+    )
+
+
+def cmd_list(args: argparse.Namespace) -> None:
+    registry = _load()
+    if args.tag:
+        registry = [r for r in registry if args.tag in r["tags"]]
+    if not registry:
+        print("(no datasets)")
+        return
+    print(f"{'name':<24} {'positions':>12}  {'tags':<24} created")
+    for r in registry:
+        print(
+            f"{r['name']:<24} {r['stats']['n_positions']:>12,}  "
+            f"{','.join(r['tags']):<24} {r['created_at']}"
+        )
+
+
+def cmd_show(args: argparse.Namespace) -> None:
+    record = _find(_load(), args.name)
+    if not record:
+        raise SystemExit(f"unknown dataset: {args.name}")
+    print(json.dumps(record, indent=2))
+
+
+def cmd_delete(args: argparse.Namespace) -> None:
+    registry = _load()
+    record = _find(registry, args.name)
+    if not record:
+        raise SystemExit(f"unknown dataset: {args.name}")
+    dataset_path = _dataset_dir(args.name)
+    shutil.rmtree(dataset_path, ignore_errors=True)
+    registry.remove(record)
+    _save(registry)
+    print(f"Deleted '{args.name}' (removed {dataset_path}).")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    create = sub.add_parser("create", help="materialize + register a dataset")
+    create.add_argument("name")
+    create.add_argument("--min-elo", type=int, default=None)
+    create.add_argument("--max-elo", type=int, default=None)
+    create.add_argument("--time-control", default=None)
+    create.add_argument(
+        "--has-eval",
+        action="store_true",
+        help="keep only games that carry Stockfish evals in movetext",
+    )
+    create.add_argument("--per-game", type=int, default=1)
+    create.add_argument("--ply-min", type=int, default=config.PLY_MIN)
+    create.add_argument("--max-games", type=int, default=None)
+    create.add_argument("--max-positions", type=int, default=None)
+    create.add_argument("--seed", type=int, default=config.SEED)
+    create.add_argument("--tags", default=None, help="comma-separated")
+    create.set_defaults(func=cmd_create)
+
+    ls = sub.add_parser("list", help="list datasets")
+    ls.add_argument("--tag", default=None)
+    ls.set_defaults(func=cmd_list)
+
+    show = sub.add_parser("show", help="print a dataset's full record")
+    show.add_argument("name")
+    show.set_defaults(func=cmd_show)
+
+    delete = sub.add_parser("delete", help="delete a dataset and its files")
+    delete.add_argument("name")
+    delete.set_defaults(func=cmd_delete)
+
+    args = parser.parse_args()
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()
