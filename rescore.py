@@ -1,0 +1,86 @@
+"""Re-score existing runs in place from their stored `model_raw` (no API calls).
+
+Run this after a parser/legality fix to recompute per-position legality and the
+run summary without re-invoking any model. The raw model output is the source of
+truth and is left untouched; only the derived fields are rebuilt.
+
+Usage:
+  uv run rescore.py                # every run under data/runs/
+  uv run rescore.py <run_dir> ...  # specific runs
+"""
+
+import argparse
+import json
+from pathlib import Path
+
+import config
+import evaluate
+
+
+def rescore_dir(run_dir: Path) -> tuple[dict, dict] | None:
+    """Rebuild results.jsonl + summary.json for one run; return (old, new) summary."""
+    results_f = run_dir / "results.jsonl"
+    summary_f = run_dir / "summary.json"
+    if not results_f.is_file() or not summary_f.is_file():
+        return None
+
+    old = json.loads(summary_f.read_text())
+    rows = [json.loads(x) for x in results_f.read_text().splitlines() if x.strip()]
+    # Preserve a verbatim prompt if the row already has one; otherwise backfill it
+    # from the current template (build_result reconstructs when prompt_text is None).
+    results = [
+        evaluate.build_result(
+            r, r.get("model_raw", ""), r.get("meta", {}), prompt_text=r.get("prompt")
+        )
+        for r in rows
+    ]
+
+    alias = str(old.get("model", "?"))
+    provider = old.get("provider")
+    if not provider and alias in config.MODELS:
+        provider = config.MODELS[alias]["provider"]
+    extra = {k: old[k] for k in ("batch_job", "batch") if k in old}
+    new = evaluate.summarize(
+        dataset=str(old.get("dataset", "?")),
+        results=results,
+        model_alias=alias,
+        model_id=str(old.get("model_id", "?")),
+        provider=str(provider or "?"),
+        gen_config=old.get("generation", {}),
+        seed=int(old.get("seed", 0)),
+        extra=extra or None,
+    )
+
+    with results_f.open("w") as f:
+        for r in results:
+            f.write(json.dumps(r) + "\n")
+    summary_f.write_text(json.dumps(new, indent=2))
+    return old, new
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("run_dirs", nargs="*", help="run dirs (default: all under data/runs)")
+    args = parser.parse_args()
+
+    dirs = (
+        [Path(d) for d in args.run_dirs]
+        if args.run_dirs
+        else sorted(p for p in config.DATA_ROOT.iterdir() if p.is_dir())
+    )
+    for run_dir in dirs:
+        out = rescore_dir(run_dir)
+        if out is None:
+            continue
+        old, new = out
+        ol, nl = old.get("all_candidates_legal_pct"), new["all_candidates_legal_pct"]
+        om, nm = old.get("played_move_matched_pct"), new["played_move_matched_pct"]
+        tag = "  (changed)" if (ol, om) != (nl, nm) else ""
+        print(
+            f"{run_dir.name} [{new['model']}]: "
+            f"all_legal {ol}->{nl}%  matched {om}->{nm}%{tag}"
+        )
+
+
+if __name__ == "__main__":
+    main()

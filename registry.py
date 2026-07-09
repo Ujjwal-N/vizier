@@ -5,9 +5,9 @@ Each dataset is materialized from the immutable game dump by a reproducible spec
 source games dump (partitions + shard count). Datasets can be listed, shown, and deleted.
 
 Usage:
-  registry.py create <name> [--min-elo N] [--max-elo N] [--time-control 300+0]
-      [--has-eval] [--per-game N]
-      [--max-games N] [--max-positions N] [--seed N] [--tags a,b]
+  registry.py create <name> --max-positions N [--min-elo N] [--max-elo N]
+      [--time-control 300+0] [--has-eval] [--per-game N]
+      [--max-games N] [--seed N] [--tags a,b]
   registry.py list [--tag T]
   registry.py show <name>
   registry.py delete <name>
@@ -168,7 +168,7 @@ def main() -> None:
     create.add_argument("--per-game", type=int, default=1)
     create.add_argument("--ply-min", type=int, default=config.PLY_MIN)
     create.add_argument("--max-games", type=int, default=None)
-    create.add_argument("--max-positions", type=int, default=None)
+    create.add_argument("--max-positions", type=int, required=True)
     create.add_argument("--seed", type=int, default=config.SEED)
     create.add_argument("--tags", default=None, help="comma-separated")
     create.set_defaults(func=cmd_create)

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>position viewer</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cm-chessboard@8.12.12/assets/chessboard.css">
+<link rel="stylesheet" href="/static/style.css">
+<script type="module" src="/static/app.js"></script>
+</head>
+<body>
+<main x-data="viewer" x-cloak>
+  <header>
+    <h1>position viewer</h1>
+    <label>Dataset:
+      <select id="dsSel" x-model="dsName" @change="onDataset()">
+        <option value="">— dataset —</option>
+        <template x-for="o in datasets" :key="o.value">
+          <option :value="o.value" x-text="o.label"></option>
+        </template>
+      </select>
+    </label>
+    <label>Model:
+      <select id="modelSel" x-model="modelName" @change="onModel()" :disabled="!models.length">
+        <option value="">— model —</option>
+        <template x-for="m in models" :key="m">
+          <option :value="m" x-text="m"></option>
+        </template>
+      </select>
+    </label>
+    <span class="posid" x-show="row" x-text="currentId"></span>
+    <label class="filter" x-show="mode === 'run'">
+      <input type="checkbox" x-model="illegalOnly" @change="onFilter()">
+      illegal only
+    </label>
+    <span class="counter" x-text="`${total ? i + 1 : 0} / ${total}`"></span>
+  </header>
+
+  <div class="layout">
+    <div class="board" x-ref="board"></div>
+
+    <div class="panel" x-show="mode === 'run' && row">
+      <template x-if="row">
+        <div>
+          <div class="psum">
+            <span x-text="`${row.n_candidates} candidate(s) · ${row.n_legal_candidates} legal`"></span>
+            <span x-show="row.all_candidates_legal"> · all legal ✓</span>
+            <span class="bad" x-show="!row.parse_ok"> · PARSE FAIL</span>
+            <span x-show="thinkingTokens !== null" x-text="` · ${thinkingTokens} thinking tok`"></span>
+          </div>
+
+          <template x-if="row.position_analysis">
+            <div><h3>Analysis</h3><p x-text="row.position_analysis"></p></div>
+          </template>
+
+          <template x-if="row.ideas && row.ideas.length">
+            <div>
+              <h3>Ideas</h3>
+              <ul><template x-for="idea in row.ideas"><li x-text="idea"></li></template></ul>
+            </div>
+          </template>
+
+          <h3>Candidates</h3>
+          <template x-for="(c, ci) in row.candidates" :key="ci">
+            <div class="cand">
+              <span class="mv" x-text="c.move"></span>
+              <span :class="c.legal ? 'ok' : 'bad'" x-text="c.legal ? 'legal' : 'ILLEGAL'"></span>
+              <span class="uci" x-show="c.move_uci" x-text="c.move_uci"></span>
+              <div class="just" x-show="c.justification" x-text="c.justification"></div>
+            </div>
+          </template>
+
+          <template x-if="thoughtSummary">
+            <div>
+              <h3>Thinking <span class="hint" x-show="thinkingTokens !== null" x-text="`(summary of ${thinkingTokens} hidden tokens)`"></span></h3>
+              <details><summary>thought summary</summary><pre x-text="thoughtSummary"></pre></details>
+            </div>
+          </template>
+
+          <h3>Raw response</h3>
+          <details><summary>show</summary><pre x-text="row.model_raw"></pre></details>
+        </div>
+      </template>
+    </div>
+  </div>
+
+  <div class="caption" x-show="row">
+    <template x-if="row">
+      <span>
+        <b x-text="row.side_to_move"></b> to move · played <b x-text="row.move_played_san"></b>
+        <template x-if="mode === 'run'">
+          <span> · model: <b x-text="modelMoves || '—'"></b><span class="ok" x-show="row.played_move_matched"> MATCH</span></span>
+        </template>
+        · <a :href="lichessUrl" target="_blank">open in lichess</a>
+      </span>
+    </template>
+  </div>
+  <div class="caption" x-show="!row && !(mode === 'run' && illegalOnly)">Select a dataset above.</div>
+  <div class="caption" x-show="!row && mode === 'run' && illegalOnly">No positions with an illegal move in this run. 🎉</div>
+
+  <div class="nav">
+    <button @click="go(-1)" :disabled="i === 0">← prev</button>
+    <button @click="go(1)" :disabled="i >= total - 1">next →</button>
+    <button @click="copyPrompt()" x-text="copyLabel"></button>
+  </div>
+
+  <details class="metawrap" x-show="row">
+    <summary>metadata</summary>
+    <table><tbody>
+      <template x-for="[k, v] in metaEntries" :key="k">
+        <tr><td class="k" x-text="k"></td><td class="v" x-text="v === null ? '—' : v"></td></tr>
+      </template>
+    </tbody></table>
+  </details>
+
+  <div class="runstats" x-show="mode === 'run' && summaryRows.length">
+    <h3>Run summary</h3>
+    <div class="stats-grid">
+      <template x-for="[k, v] in summaryRows" :key="k">
+        <div class="stat"><span class="sk" x-text="k"></span><span class="sv" x-text="v"></span></div>
+      </template>
+    </div>
+  </div>
+</main>
+</body>
+</html>

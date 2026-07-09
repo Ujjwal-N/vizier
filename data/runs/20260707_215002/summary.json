@@ -1,0 +1,33 @@
+{
+  "dataset": "smoke",
+  "n_positions": 10,
+  "n_parse_fail": 0,
+  "total_candidate_moves": 22,
+  "legal_candidate_moves": 21,
+  "candidate_legal_pct": 95.5,
+  "positions_all_candidates_legal": 9,
+  "all_candidates_legal_pct": 90.0,
+  "positions_played_move_matched": 9,
+  "played_move_matched_pct": 90.0,
+  "avg_candidates_per_position": 2.2,
+  "model": "gemini-flash",
+  "model_id": "gemini-3.5-flash",
+  "provider": "gemini",
+  "generation": {
+    "max_tokens": null,
+    "temp": 0.0,
+    "top_p": 1.0,
+    "thinking_budget": -1
+  },
+  "usage": {
+    "input_tokens": 3184,
+    "thinking_tokens": 21774,
+    "output_tokens": 3932,
+    "cached_tokens": 0,
+    "total_tokens": 28890
+  },
+  "estimated_cost_usd": 0.11807,
+  "seed": 0,
+  "batch_job": "batches/s0l59nrmqo5nhilerh2ofzuem4hx6z9lwvty",
+  "batch": true
+}

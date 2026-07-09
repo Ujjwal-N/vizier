@@ -1,4 +1,4 @@
-"""Run Gemma over a registered position dataset; persist moves, explanations, metrics."""
+"""Run a model over a registered position dataset; persist moves, explanations, metrics."""
 
 import argparse
 import json
@@ -7,10 +7,11 @@ from datetime import datetime
 import mlx.core as mx
 
 import config
+import evaluate
 import inference
 import prompt
 import registry
-from parse import Candidate, annotate_candidates, parse_response
+from parse import Candidate
 
 
 def _format_candidates(candidates: list[Candidate]) -> str:
@@ -23,6 +24,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--dataset", required=True, help="registered position dataset name"
+    )
+    parser.add_argument(
+        "--model",
+        choices=sorted(config.MODELS),
+        default=config.DEFAULT_MODEL,
+        help="model alias to evaluate",
     )
     parser.add_argument(
         "--limit",
@@ -44,102 +51,53 @@ def main() -> None:
     run_dir.mkdir(parents=True, exist_ok=True)
     print(f"Run directory: {run_dir}")
     print(f"Dataset: {args.dataset} ({denom:,} positions)")
-    print(f"Loading model {config.MODEL} ...")
-    model, tokenizer, sampler = inference.load_model()
+    spec = config.MODELS[args.model]
+    print(f"Loading model {args.model} ({spec['provider']}: {spec['model_id']}) ...")
+    engine = inference.load_engine(args.model)
 
-    n_positions = 0
-    n_parse_fail = 0
-    total_candidates = 0
-    legal_candidates = 0
-    positions_all_legal = 0
-    positions_played_matched = 0
-
+    results: list[dict] = []
     results_f = (run_dir / "results.jsonl").open("w")
-
     try:
         for row in registry.iter_dataset(args.dataset, args.limit):
-            fen = row["fen"]
-            messages = prompt.build_messages(fen)
-            raw = inference.run(model, tokenizer, sampler, messages)
-            parsed = parse_response(raw)
-            candidates = annotate_candidates(fen, parsed["candidates"])
-
-            n_legal = sum(c["legal"] for c in candidates)
-            all_legal = bool(candidates) and n_legal == len(candidates)
-            played_matched = any(
-                c["move_uci"] == row["move_played_uci"] for c in candidates
+            messages = prompt.build_messages(row["fen"])
+            try:
+                gen = engine.generate(messages)
+            except Exception as e:  # noqa: BLE001 - a bad position shouldn't kill the run
+                print(f"  [{row['position_id']}] generate failed: {type(e).__name__}")
+                gen = {"text": "", "meta": {"error": f"{type(e).__name__}: {e}"}}
+            result = evaluate.build_result(
+                row, gen["text"], gen["meta"], prompt_text=messages[0]["content"]
             )
-
-            result = {
-                **row,
-                "model_raw": raw,
-                "position_analysis": parsed["position_analysis"],
-                "ideas": parsed["ideas"],
-                "candidates": candidates,
-                "n_candidates": len(candidates),
-                "n_legal_candidates": n_legal,
-                "all_candidates_legal": all_legal,
-                "played_move_matched": played_matched,
-                "parse_ok": parsed["parse_ok"],
-            }
-
+            results.append(result)
             results_f.write(json.dumps(result) + "\n")
             results_f.flush()
 
-            n_positions += 1
-            total_candidates += len(candidates)
-            legal_candidates += n_legal
-            positions_all_legal += int(all_legal)
-            positions_played_matched += int(played_matched)
-            n_parse_fail += int(not parsed["parse_ok"])
-            match_mark = " MATCH" if played_matched else ""
+            match_mark = " MATCH" if result["played_move_matched"] else ""
             print(
-                f"[{n_positions}/{denom}] {row['position_id']} "
+                f"[{len(results)}/{denom}] {row['position_id']} "
                 f"played={row['move_played_san']} "
-                f"moves=[{_format_candidates(candidates)}]{match_mark}"
+                f"moves=[{_format_candidates(result['candidates'])}]{match_mark}"
             )
     finally:
         results_f.close()
 
-    candidate_legal_pct = (
-        round(100 * legal_candidates / total_candidates, 1) if total_candidates else 0.0
+    summary = evaluate.summarize(
+        dataset=args.dataset,
+        results=results,
+        model_alias=args.model,
+        model_id=engine.model_id,
+        provider=engine.provider,
+        gen_config=engine.gen_config,
+        seed=args.seed,
     )
-    all_legal_pct = (
-        round(100 * positions_all_legal / n_positions, 1) if n_positions else 0.0
-    )
-    played_matched_pct = (
-        round(100 * positions_played_matched / n_positions, 1) if n_positions else 0.0
-    )
-    summary = {
-        "dataset": args.dataset,
-        "n_positions": n_positions,
-        "n_parse_fail": n_parse_fail,
-        "total_candidate_moves": total_candidates,
-        "legal_candidate_moves": legal_candidates,
-        "candidate_legal_pct": candidate_legal_pct,
-        "positions_all_candidates_legal": positions_all_legal,
-        "all_candidates_legal_pct": all_legal_pct,
-        "positions_played_move_matched": positions_played_matched,
-        "played_move_matched_pct": played_matched_pct,
-        "avg_candidates_per_position": (
-            round(total_candidates / n_positions, 2) if n_positions else 0.0
-        ),
-        "model": config.MODEL,
-        "generation": {
-            "max_tokens": config.MAX_TOKENS,
-            "temp": config.TEMP,
-            "top_p": config.TOP_P,
-        },
-        "seed": args.seed,
-    }
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2))
     print(
-        f"\nDone. candidate_legal_pct={candidate_legal_pct}% "
-        f"({legal_candidates}/{total_candidates} moves), "
-        f"all_candidates_legal_pct={all_legal_pct}%, "
-        f"played_move_matched_pct={played_matched_pct}% "
-        f"({positions_played_matched}/{n_positions}), parse_fail={n_parse_fail}. "
-        f"Outputs in {run_dir}"
+        f"\nDone. candidate_legal_pct={summary['candidate_legal_pct']}% "
+        f"({summary['legal_candidate_moves']}/{summary['total_candidate_moves']} moves), "
+        f"all_candidates_legal_pct={summary['all_candidates_legal_pct']}%, "
+        f"played_move_matched_pct={summary['played_move_matched_pct']}% "
+        f"({summary['positions_played_move_matched']}/{summary['n_positions']}), "
+        f"parse_fail={summary['n_parse_fail']}. Outputs in {run_dir}"
     )
 
 

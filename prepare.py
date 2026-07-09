@@ -153,8 +153,8 @@ def materialize(
     filters: Filters,
     sampling: Sampling,
     seed: int,
+    max_positions: int,
     max_games: int | None = None,
-    max_positions: int | None = None,
     shard_size: int = 500_000,
 ) -> dict:
     """Expand raw games into a positions dataset under `out_dir`; return stats."""
@@ -165,10 +165,11 @@ def materialize(
     n_positions = 0
     n_skipped = 0
 
-    for row in dataset._iter_rows():
+    # Draw games randomly from across the whole corpus, consuming only as many as needed.
+    for row in dataset._iter_random_rows(rng):
         if max_games is not None and n_games >= max_games:
             break
-        if max_positions is not None and n_positions >= max_positions:
+        if n_positions >= max_positions:
             break
         game_id = dataset._game_id(row.get("Site"))
         movetext = row.get("movetext")
@@ -188,7 +189,7 @@ def materialize(
             continue
         n_games += 1
         for idx in _select_plies(len(plies), sampling, rng):
-            if max_positions is not None and n_positions >= max_positions:
+            if n_positions >= max_positions:
                 break
             writer.add(_position_row(meta, plies[idx]))
             n_positions += 1

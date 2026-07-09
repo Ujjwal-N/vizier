@@ -1,6 +1,7 @@
 """Read local Lichess parquet shards and extract one random middlegame position per game."""
 
 import io
+import random
 from collections.abc import Iterator
 from typing import TypedDict
 
@@ -43,7 +44,6 @@ _NEEDED_COLS = [
     "UTCDate",
     "movetext",
 ]
-_BATCH_SIZE = 50_000
 
 
 def _shard_files() -> list[str]:
@@ -100,9 +100,24 @@ def _extract_plies(movetext: str) -> list[Ply]:
     return plies
 
 
-def _iter_rows() -> Iterator[dict]:
-    """Stream game rows off the local parquet shards, in a stable order."""
-    for path in _shard_files():
-        parquet = pq.ParquetFile(path)
-        for batch in parquet.iter_batches(batch_size=_BATCH_SIZE, columns=_NEEDED_COLS):
-            yield from batch.to_pylist()
+def _iter_random_rows(rng: random.Random, *, per_group: int = 3) -> Iterator[dict]:
+    """Yield game rows sampled uniformly across the *whole* corpus, seeded by `rng`.
+
+    Shuffles every parquet row group (~1000 games each) across all shards and takes a
+    few random games from each, lazily — so a dataset draws from the full 7M-game span,
+    not just a low-diversity prefix of shard order. The caller consumes until it has
+    enough positions and then stops, so this reads only as many row groups as needed —
+    however many games get dropped by filters or ply requirements — rather than a fixed
+    oversampled budget.
+    """
+    pfs = [pq.ParquetFile(p) for p in _shard_files()]
+    row_groups = [
+        (fi, rgi)
+        for fi, pf in enumerate(pfs)
+        for rgi in range(pf.metadata.num_row_groups)
+    ]
+    rng.shuffle(row_groups)
+    for fi, rgi in row_groups:
+        table = pfs[fi].read_row_group(rgi, columns=_NEEDED_COLS)
+        offsets = rng.sample(range(table.num_rows), min(per_group, table.num_rows))
+        yield from table.take(offsets).to_pylist()

@@ -1,0 +1,33 @@
+{
+  "dataset": "100",
+  "n_positions": 100,
+  "n_parse_fail": 0,
+  "total_candidate_moves": 265,
+  "legal_candidate_moves": 255,
+  "candidate_legal_pct": 96.2,
+  "positions_all_candidates_legal": 91,
+  "all_candidates_legal_pct": 91.0,
+  "positions_played_move_matched": 62,
+  "played_move_matched_pct": 62.0,
+  "avg_candidates_per_position": 2.65,
+  "model": "gemini-pro",
+  "model_id": "gemini-3.1-pro-preview",
+  "provider": "gemini",
+  "generation": {
+    "max_tokens": null,
+    "temp": 0.0,
+    "top_p": 1.0,
+    "thinking_budget": -1
+  },
+  "usage": {
+    "input_tokens": 31980,
+    "thinking_tokens": 1349587,
+    "output_tokens": 44921,
+    "cached_tokens": 0,
+    "total_tokens": 1426488
+  },
+  "estimated_cost_usd": 8.39903,
+  "seed": 0,
+  "batch_job": "batches/o4wws98u7pdozs5p3gu1mgqbldewp3gzwf9p",
+  "batch": true
+}

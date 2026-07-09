@@ -1,9 +1,14 @@
 """Parse the model's XML response and check move legality."""
 
+import re
 from typing import TypedDict
 
 import chess
 from bs4 import BeautifulSoup
+
+# Leading move-number notation the model often prepends to a SAN move, e.g.
+# "8.Nf3", "8... h6", "12...Qb6". python-chess can't parse these, so strip them.
+_MOVE_NUMBER = re.compile(r"^\s*\d*\.{1,3}\s*")
 
 
 class Candidate(TypedDict):
@@ -64,7 +69,7 @@ def check_legal(fen: str, move: str | None) -> tuple[bool, str | None]:
     """Return (is_legal, normalized_uci) for a model move, trying SAN then UCI."""
     if not move:
         return False, None
-    cleaned = move.strip().rstrip("!?")
+    cleaned = _MOVE_NUMBER.sub("", move.strip()).strip().rstrip("!?")
     board = chess.Board(fen)
     for parser in (board.parse_san, board.parse_uci):
         try:

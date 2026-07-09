@@ -1,3 +1,9 @@
+# env
+.env
+
+# run logs
+*.log
+
 # Python bytecode / caches
 __pycache__/
 *.py[cod]
@@ -25,5 +31,13 @@ models/
 *.gguf
 *.safetensors
 
-# Experiment outputs
-data/
+# Experiment data. Track the datasets and model generations (small, self-contained:
+# each run's results.jsonl carries the fen, ground-truth move, prompt, and raw output),
+# so runs survive a local delete and registry.json stays meaningful. Keep the ~28 GB raw
+# game dump out of git — it's regenerable via download.py.
+data/*
+!data/positions/
+!data/runs/
+data/games/
+# Transient in-flight batch state (deleted on finalize); never commit a pending job.
+data/runs/*/pending.json

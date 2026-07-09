@@ -1,12 +1,49 @@
 """Shared configuration for the Gemma chess-position inference harness."""
 
 from pathlib import Path
+from typing import Literal, TypedDict
+
+from dotenv import load_dotenv
 
 PROJECT_ROOT: Path = Path(__file__).parent
 
+# Load .env so provider credentials (e.g. GEMINI_API_KEY) are available to every
+# entry point that imports config, without needing to export them in the shell.
+load_dotenv(PROJECT_ROOT / ".env")
+
+
+class ModelSpec(TypedDict):
+    # "mlx" runs locally via mlx-lm; "gemini" calls the Google Gen AI API. Every gemini
+    # model we run is a reasoning model, so GeminiEngine always requests its hidden
+    # thinking channel; mlx models (gemma2b) reason inline in their visible output.
+    provider: Literal["mlx", "gemini"]
+    # The provider's own model identifier (HF repo for mlx, API model name for gemini).
+    model_id: str
+
+
 # Model / inference
-MODEL: str = "mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit"
-# This Gemma-4 variant emits a long chain-of-thought before the answer XML.
+# Aliases (the `run.py --model` choices) map a short name to a provider + model id.
+MODELS: dict[str, ModelSpec] = {
+    "gemma2b": {
+        "provider": "mlx",
+        "model_id": "mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit",
+    },
+    "gemini-flash": {
+        "provider": "gemini",
+        "model_id": "gemini-3.5-flash",
+    },
+    "gemini-pro": {
+        "provider": "gemini",
+        "model_id": "gemini-3.1-pro-preview",
+    },
+}
+DEFAULT_MODEL: str = "gemma2b"
+
+# Per-request HTTP timeout (ms) for the Gemini API. Large because thinking models can
+# reason for a while on a hard position and exceed the SDK's ~60s default (ReadTimeout).
+REQUEST_TIMEOUT_MS: int = 300_000
+
+# The gemma2b variant emits a long chain-of-thought before the answer XML.
 # Measured response lengths are ~900-1100 generated tokens, so 4096 is comfortable
 # headroom that also caps any degenerate non-terminating generation.
 MAX_TOKENS: int = 4096

@@ -1,0 +1,24 @@
+{
+  "dataset": "smoke",
+  "n_positions": 10,
+  "n_parse_fail": 0,
+  "total_candidate_moves": 23,
+  "legal_candidate_moves": 22,
+  "candidate_legal_pct": 95.7,
+  "positions_all_candidates_legal": 9,
+  "all_candidates_legal_pct": 90.0,
+  "positions_played_move_matched": 8,
+  "played_move_matched_pct": 80.0,
+  "avg_candidates_per_position": 2.3,
+  "model": "gemini-flash",
+  "model_id": "gemini-3.5-flash",
+  "provider": "gemini",
+  "generation": {
+    "max_tokens": null,
+    "temp": 0.0,
+    "top_p": 1.0
+  },
+  "usage": {},
+  "estimated_cost_usd": null,
+  "seed": 0
+}

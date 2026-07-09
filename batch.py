@@ -1,0 +1,209 @@
+"""Submit and retrieve Gemini Batch API jobs (50% cheaper, async up to 24h).
+
+Batch is a fit for offline evals: identical model outputs to the sync path, half the
+price, at the cost of latency. Only the `gemini` provider supports it.
+
+Usage:
+  uv run batch.py submit --dataset 100 --model gemini-flash   # queue a job
+  uv run batch.py fetch                                        # poll + finalize pending
+  uv run batch.py fetch <run_dir> [--wait]                     # a specific job
+"""
+
+import argparse
+import json
+import time
+from datetime import datetime
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+import config
+import evaluate
+import inference
+import prompt
+import registry
+
+if TYPE_CHECKING:
+    from google import genai
+
+_PENDING = "pending.json"
+_TERMINAL = {
+    "JOB_STATE_SUCCEEDED",
+    "JOB_STATE_FAILED",
+    "JOB_STATE_CANCELLED",
+    "JOB_STATE_EXPIRED",
+}
+
+
+def _inline_request(fen: str) -> dict:
+    text = prompt.build_messages(fen)[0]["content"]
+    cfg: dict[str, object] = {
+        "temperature": config.TEMP,
+        "top_p": config.TOP_P,
+        "thinking_config": inference.THINKING_CONFIG,
+    }
+    return {"contents": [{"role": "user", "parts": [{"text": text}]}], "config": cfg}
+
+
+def submit(args: argparse.Namespace) -> None:
+    spec = config.MODELS[args.model]
+    if spec["provider"] != "gemini":
+        raise SystemExit(f"batch is gemini-only; '{args.model}' is {spec['provider']}")
+    ds = registry.get(args.dataset)
+    if ds is None:
+        raise SystemExit(f"unknown dataset '{args.dataset}' (see: registry.py list)")
+
+    rows = list(registry.iter_dataset(args.dataset, args.limit))
+    prompts = [prompt.build_messages(r["fen"])[0]["content"] for r in rows]
+    src = [_inline_request(r["fen"]) for r in rows]
+
+    client = inference.gemini_client()
+    # src is our list of hand-built request dicts; the SDK types it as list[InlinedRequestDict]
+    # (a TypedDict), which a plain dict isn't structurally — so the arg type can't be verified.
+    job = client.batches.create(model=spec["model_id"], src=src)  # pyright: ignore[reportArgumentType]
+
+    run_dir = config.DATA_ROOT / datetime.now().strftime("%Y%m%d_%H%M%S")
+    run_dir.mkdir(parents=True, exist_ok=True)
+    (run_dir / _PENDING).write_text(
+        json.dumps(
+            {
+                "job_name": job.name,
+                "dataset": args.dataset,
+                "model": args.model,
+                "model_id": spec["model_id"],
+                "provider": "gemini",
+                "seed": args.seed,
+                "gen_config": {
+                    "max_tokens": None,
+                    "temp": config.TEMP,
+                    "top_p": config.TOP_P,
+                },
+                "rows": rows,
+                "prompts": prompts,
+            },
+            indent=2,
+        )
+    )
+    print(f"Submitted batch: {job.name}")
+    print(f"  dataset={args.dataset} model={args.model} positions={len(rows)}")
+    print(f"  run_dir={run_dir}")
+    print(f"Finalize later with:  uv run batch.py fetch {run_dir}")
+
+
+def _get_job(client: "genai.Client", job_name: str, retries: int = 5) -> object:
+    """Poll a batch job, retrying transient network errors with backoff."""
+    for attempt in range(retries):
+        try:
+            return client.batches.get(name=job_name)
+        except Exception as e:  # noqa: BLE001 - transient network/API hiccup; retry
+            if attempt == retries - 1:
+                raise
+            print(f"  poll error ({type(e).__name__}); retrying in {2**attempt}s")
+            time.sleep(2**attempt)
+    raise RuntimeError("unreachable")
+
+
+def _pending_dirs() -> list[Path]:
+    if not config.DATA_ROOT.exists():
+        return []
+    return sorted(
+        d
+        for d in config.DATA_ROOT.iterdir()
+        if (d / _PENDING).is_file() and not (d / "summary.json").is_file()
+    )
+
+
+def _finalize(run_dir: Path, job: object, pending: dict) -> None:
+    dest = getattr(job, "dest", None)
+    responses = getattr(dest, "inlined_responses", None) if dest else None
+    rows = pending["rows"]
+    if not responses or len(responses) != len(rows):
+        raise SystemExit(
+            f"response count {len(responses) if responses else 0} != "
+            f"{len(rows)} positions; cannot map results"
+        )
+
+    prompts = pending.get("prompts") or [None] * len(rows)
+    results: list[dict] = []
+    with (run_dir / "results.jsonl").open("w") as f:
+        for row, item, prompt_text in zip(rows, responses, prompts):
+            resp = getattr(item, "response", None)
+            if resp is None:
+                gen: inference.Generation = {
+                    "text": "",
+                    "meta": {"error": str(getattr(item, "error", "no response"))},
+                }
+            else:
+                gen = inference.gemini_generation(resp)
+            result = evaluate.build_result(
+                row, gen["text"], gen["meta"], prompt_text=prompt_text
+            )
+            results.append(result)
+            f.write(json.dumps(result) + "\n")
+
+    summary = evaluate.summarize(
+        dataset=pending["dataset"],
+        results=results,
+        model_alias=pending["model"],
+        model_id=pending["model_id"],
+        provider=pending["provider"],
+        gen_config=pending["gen_config"],
+        seed=pending["seed"],
+        extra={"batch_job": pending["job_name"], "batch": True},
+    )
+    (run_dir / "summary.json").write_text(json.dumps(summary, indent=2))
+    (run_dir / _PENDING).unlink()
+    print(
+        f"Finalized {run_dir.name}: "
+        f"all_legal={summary['all_candidates_legal_pct']}% "
+        f"matched={summary['played_move_matched_pct']}% "
+        f"parse_fail={summary['n_parse_fail']}"
+    )
+
+
+def fetch(args: argparse.Namespace) -> None:
+    dirs = [Path(args.run_dir)] if args.run_dir else _pending_dirs()
+    if not dirs:
+        print("No pending batch jobs.")
+        return
+    client = inference.gemini_client()
+    for run_dir in dirs:
+        pending = json.loads((run_dir / _PENDING).read_text())
+        while True:
+            job = _get_job(client, pending["job_name"])
+            state = str(getattr(job, "state", ""))
+            done = any(t in state for t in _TERMINAL)
+            print(f"{run_dir.name}: {state}")
+            if done or not args.wait:
+                break
+            time.sleep(args.poll)
+        if "JOB_STATE_SUCCEEDED" in state:
+            _finalize(run_dir, job, pending)
+        elif done:
+            print(f"  job did not succeed ({state}); leaving {_PENDING} in place")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    s = sub.add_parser("submit", help="queue a batch job")
+    s.add_argument("--dataset", required=True)
+    s.add_argument("--model", choices=sorted(config.MODELS), default=config.DEFAULT_MODEL)
+    s.add_argument("--limit", type=int, default=None)
+    s.add_argument("--seed", type=int, default=config.SEED)
+    s.set_defaults(func=submit)
+
+    f = sub.add_parser("fetch", help="poll and finalize pending job(s)")
+    f.add_argument("run_dir", nargs="?", default=None, help="specific run dir (default: all pending)")
+    f.add_argument("--wait", action="store_true", help="block until the job is terminal")
+    f.add_argument("--poll", type=int, default=30, help="poll interval seconds when --wait")
+    f.set_defaults(func=fetch)
+
+    args = parser.parse_args()
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()
