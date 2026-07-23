@@ -7,12 +7,12 @@ Two distinct roles, kept separate:
                        best move, and its top moves (each with a search eval).
        - maia_moves:   maia3-79m human policy at MAIA_ELO, no search.
        - lc0_moves:    lc0 BT4 raw policy, no search.
-       - sf_multipv_moves:  Stockfish's top-N moves at a shallow fixed depth (sf10),
+       - sf_multipv_moves:  Stockfish's top-N moves at a shallow fixed depth (sf10/sf5/sf3),
                        a weak-search move ranking in the same class as maia/lc0 — a
                        generator, NOT a grader.
   2. Grading (one Stockfish pass) — grade_moves evaluates the position *after* each
      given move (White's perspective) and attaches that {cp, mate} to the move. It
-     grades the maia/lc0/sf10 moves in the dataset pass, and the model's candidate
+     grades the maia/lc0/sf10/sf5/sf3 moves in the dataset pass, and the model's candidate
      moves during a run (via judge_candidates, called from evaluate.build_result).
 
 Dataset annotation is written to `data/positions/<name>/engines.jsonl` (one row per
@@ -23,9 +23,9 @@ Usage:
   uv run engines.py                      # all datasets (resumable)
   uv run engines.py --dataset mini       # one dataset
   uv run engines.py --engines maia,lc0   # subset of generators
-  uv run engines.py --engines sf10       # backfill only the shallow-SF generator:
+  uv run engines.py --engines sf3        # backfill only a shallow-SF generator:
                                          #   reuses maia/lc0/sf/played untouched, generates
-                                         #   sf10 top-5, grades ONLY those new moves into the
+                                         #   sf3 top-5, grades ONLY those new moves into the
                                          #   existing depth-15 column (a smart regrade).
   uv run engines.py --limit 50 --force   # cap positions; overwrite existing sidecar
 """
@@ -50,7 +50,7 @@ if TYPE_CHECKING:
     from stockfish import Stockfish
 
 SIDECAR_NAME = "engines.jsonl"
-ALL_ENGINES = ("maia", "lc0", "sf", "sf10")
+ALL_ENGINES = ("maia", "lc0", "sf", "sf10", "sf5", "sf3")
 
 
 def _resolve_binary(name: str, env_var: str) -> str:
@@ -316,7 +316,7 @@ def sf_close() -> None:
 # evals still come from the depth-STOCKFISH_DEPTH grader (the moves get graded into the
 # same sf column as everything else), so a weak-Stockfish move and a maia/lc0/model move
 # proposing it read back one shared eval. Each depth gets its own engine keyed "sf<depth>".
-SF_MULTIPV_DEPTHS = (10,)
+SF_MULTIPV_DEPTHS = (10, 5, 3)
 SF_MULTIPV_TOP_N = 5
 
 _sf_multipv_engines: "dict[int, Stockfish]" = {}

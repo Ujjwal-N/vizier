@@ -61,6 +61,8 @@ _LBL = {
     "lc0": "lc0 BT4",
     "stockfish": "Stockfish",
     "sf10": "Stockfish d10",
+    "sf5": "Stockfish d5",
+    "sf3": "Stockfish d3",
 }
 
 

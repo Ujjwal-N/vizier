@@ -113,7 +113,7 @@
       <table>
         <thead><tr><th>Model</th><th>Solve rate</th><th>Solved / N</th><th>Puzzle rating</th></tr></thead>
         <tbody>
-          <template x-for="m in metricRows" :key="m.name">
+          <template x-for="m in tableRows" :key="m.name">
             <tr>
               <td><span class="mv" x-text="m.name"></span> <span class="kind" x-text="m.kind"></span></td>
               <td class="num" :class="{clickable: !m.est}" @click="openScope(m, 'solve')" x-text="pct(m.solve_rate)"></td>
@@ -129,7 +129,7 @@
       <table>
         <thead><tr><th>Model</th><th>Legal rate (top move)</th><th>Avg cp loss</th><th>Mistake rate (top move)</th><th>≥1 candidate a mistake</th><th>N</th></tr></thead>
         <tbody>
-          <template x-for="m in metricRows" :key="m.name">
+          <template x-for="m in tableRows" :key="m.name">
             <tr>
               <td><span class="mv" x-text="m.name"></span> <span class="kind" x-text="m.kind"></span></td>
               <td class="num clickable" @click="openScope(m, 'legal')" x-text="m.kind === 'llm' ? `${pct(m.legal_rate)} (${m.legal_top}/${m.n_top})` : pct(m.legal_rate)"></td>
@@ -187,6 +187,8 @@
           <button :class="{active: panelTab === 'maia'}" @click="selectTab('maia')">Maia 2600</button>
           <button :class="{active: panelTab === 'lc0'}" @click="selectTab('lc0')">lc0</button>
           <button :class="{active: panelTab === 'sf10'}" @click="selectTab('sf10')">SF d10</button>
+          <button :class="{active: panelTab === 'sf5'}" @click="selectTab('sf5')">SF d5</button>
+          <button :class="{active: panelTab === 'sf3'}" @click="selectTab('sf3')">SF d3</button>
           <button :class="{active: panelTab === 'sf'}" @click="selectTab('sf')">Stockfish</button>
         </div>
 
@@ -230,6 +232,38 @@
             <div class="poseval">Position: <b x-text="fmtEval(sfPos)"></b></div>
             <ol class="move-list no-policy">
               <template x-for="m in sf10.moves" :key="m.uci">
+                <li>
+                  <span class="mv" x-text="m.san"></span>
+                  <span class="uci" x-text="m.uci"></span>
+                  <span class="eval" x-text="fmtEval(sfEval(m.uci))"></span>
+                </li>
+              </template>
+            </ol>
+          </div>
+        </template>
+
+        <template x-if="panelTab === 'sf5'">
+          <div class="tab-pane">
+            <div class="psum">Stockfish · depth 5 · multi-PV top 5 · SF eval (White), depth 15</div>
+            <div class="poseval">Position: <b x-text="fmtEval(sfPos)"></b></div>
+            <ol class="move-list no-policy">
+              <template x-for="m in sf5.moves" :key="m.uci">
+                <li>
+                  <span class="mv" x-text="m.san"></span>
+                  <span class="uci" x-text="m.uci"></span>
+                  <span class="eval" x-text="fmtEval(sfEval(m.uci))"></span>
+                </li>
+              </template>
+            </ol>
+          </div>
+        </template>
+
+        <template x-if="panelTab === 'sf3'">
+          <div class="tab-pane">
+            <div class="psum">Stockfish · depth 3 · multi-PV top 5 · SF eval (White), depth 15</div>
+            <div class="poseval">Position: <b x-text="fmtEval(sfPos)"></b></div>
+            <ol class="move-list no-policy">
+              <template x-for="m in sf3.moves" :key="m.uci">
                 <li>
                   <span class="mv" x-text="m.san"></span>
                   <span class="uci" x-text="m.uci"></span>
@@ -285,7 +319,7 @@
                   <div><h3>Analysis</h3><p x-text="gen.position_analysis"></p></div>
                 </template>
 
-                <h3>Candidates <span class="hint">— with maia / lc0 / SF d10 agreement</span></h3>
+                <h3>Candidates <span class="hint">— with maia / lc0 / SF d10 / SF d5 / SF d3 agreement</span></h3>
                 <template x-for="(c, ci) in candidates" :key="ci">
                   <div class="cand" :class="{mistake: c.is_mistake}">
                     <span class="mv" x-text="c.move"></span>
@@ -296,6 +330,8 @@
                     <span class="tag maia" x-show="engMoveFor(c.move_uci, 'maia')" x-text="`maia #${engMoveFor(c.move_uci,'maia')?.rank} (${(engMoveFor(c.move_uci,'maia')?.policy*100).toFixed(0)}%)`"></span>
                     <span class="tag lc0" x-show="engMoveFor(c.move_uci, 'lc0')" x-text="`lc0 #${engMoveFor(c.move_uci,'lc0')?.rank} (${(engMoveFor(c.move_uci,'lc0')?.policy*100).toFixed(0)}%)`"></span>
                     <span class="tag sf10" x-show="engMoveFor(c.move_uci, 'sf10')" x-text="`SF d10 #${engMoveFor(c.move_uci,'sf10')?.rank}`"></span>
+                    <span class="tag sf5" x-show="engMoveFor(c.move_uci, 'sf5')" x-text="`SF d5 #${engMoveFor(c.move_uci,'sf5')?.rank}`"></span>
+                    <span class="tag sf3" x-show="engMoveFor(c.move_uci, 'sf3')" x-text="`SF d3 #${engMoveFor(c.move_uci,'sf3')?.rank}`"></span>
                     <div class="just" x-show="c.justification" x-text="c.justification"></div>
                   </div>
                 </template>
@@ -311,6 +347,8 @@
                         <span class="tag maia" x-show="e.maia" x-text="`maia #${e.maia?.rank} (${(e.maia?.policy*100).toFixed(0)}%)`"></span>
                         <span class="tag lc0" x-show="e.lc0" x-text="`lc0 #${e.lc0?.rank} (${(e.lc0?.policy*100).toFixed(0)}%)`"></span>
                         <span class="tag sf10" x-show="e.sf10" x-text="`SF d10 #${e.sf10?.rank}`"></span>
+                        <span class="tag sf5" x-show="e.sf5" x-text="`SF d5 #${e.sf5?.rank}`"></span>
+                        <span class="tag sf3" x-show="e.sf3" x-text="`SF d3 #${e.sf3?.rank}`"></span>
                       </div>
                     </template>
                   </div>

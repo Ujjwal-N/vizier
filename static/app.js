@@ -47,6 +47,20 @@ Alpine.data("viewer", () => ({
   get metricRows() {
     return this.metrics?.models || [];
   },
+  // Table rows sorted ascending (worst-first). Puzzles: by solve rate. Positions: by
+  // legal rate, then (since engines all tie at 100% legal) avg cp loss descending so
+  // the ordering stays a clean worst-to-best top-to-bottom.
+  get tableRows() {
+    const rows = [...this.metricRows];
+    if (this.isPuzzles) {
+      return rows.sort((a, b) => (a.solve_rate ?? 0) - (b.solve_rate ?? 0));
+    }
+    return rows.sort(
+      (a, b) =>
+        (a.legal_rate ?? 0) - (b.legal_rate ?? 0) ||
+        (b.avg_cp_loss ?? -Infinity) - (a.avg_cp_loss ?? -Infinity),
+    );
+  },
   get maxRating() {
     return Math.max(1, ...this.metricRows.map((m) => m.rating || 0));
   },
@@ -164,6 +178,12 @@ Alpine.data("viewer", () => ({
   get sf10() {
     return this.row?.sf10 || {moves: []};
   },
+  get sf5() {
+    return this.row?.sf5 || {moves: []};
+  },
+  get sf3() {
+    return this.row?.sf3 || {moves: []};
+  },
   get sf() {
     return this.row?.sf || {};
   },
@@ -195,7 +215,7 @@ Alpine.data("viewer", () => ({
   get engineExtras() {
     const set = this.candUcis;
     const by = new Map();
-    for (const [eng, block] of [["maia", this.maia], ["lc0", this.lc0], ["sf10", this.sf10]]) {
+    for (const [eng, block] of [["maia", this.maia], ["lc0", this.lc0], ["sf10", this.sf10], ["sf5", this.sf5], ["sf3", this.sf3]]) {
       for (const m of block.moves || []) {
         if (set.has(m.uci)) continue;
         const e = by.get(m.uci) || {uci: m.uci, san: m.san};
