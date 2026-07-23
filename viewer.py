@@ -28,7 +28,9 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import cast
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
+
+import chess
 
 import config
 import engines
@@ -181,6 +183,30 @@ def _load_puzzle_meta(name: str) -> dict[str, dict[str, object]]:
     return {str(r["position_id"]): r for r in _read_jsonl(path)}
 
 
+def _lichess_line_url(fen: str, solution: list[str]) -> str | None:
+    """A Lichess analysis URL that opens `fen` with the whole solution line loaded, so
+    the moves are steppable on the board. The /analysis/pgn route needs SAN (it silently
+    ignores UCI), so convert the UCI solution to SAN here. None if the line doesn't parse."""
+    try:
+        board = chess.Board(fen)
+        sans: list[str] = []
+        for uci in solution:
+            move = chess.Move.from_uci(str(uci))
+            if move not in board.legal_moves:
+                return None
+            sans.append(board.san(move))
+            board.push(move)
+    except ValueError:
+        return None
+    if not sans:
+        return None
+    movetext = " ".join(
+        f"{i // 2 + 1}. {s}" if i % 2 == 0 else s for i, s in enumerate(sans)
+    )
+    pgn = f'[FEN "{fen}"]\n[SetUp "1"]\n\n{movetext}'
+    return "https://lichess.org/analysis/pgn/" + quote(pgn)
+
+
 def _consolidate(names: list[str], *, is_puzzles: bool) -> list[dict[str, object]]:
     """Dedup positions across `names` by FEN, attach engine blocks + puzzle meta, gather
     every model's per-position generation, and precompute the filter flags."""
@@ -242,6 +268,11 @@ def _consolidate(names: list[str], *, is_puzzles: bool) -> list[dict[str, object
     for row in out.values():
         _flag_row(row)
         _attach_outcomes(row, is_puzzles=is_puzzles)
+        if is_puzzles:
+            pz = cast("dict | None", row.get("puzzle"))
+            solution = cast(list, pz.get("solution")) if pz else None
+            if solution:
+                row["lichess_line_url"] = _lichess_line_url(str(row["fen"]), solution)
     return list(out.values())
 
 

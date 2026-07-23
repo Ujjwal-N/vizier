@@ -232,7 +232,10 @@ Alpine.data("viewer", () => ({
     return this.gen?.meta?.thinking_tokens ?? null;
   },
   get lichessUrl() {
-    return this.row ? "https://lichess.org/analysis/" + this.row.fen.replaceAll(" ", "_") : "#";
+    if (!this.row) return "#";
+    // Puzzles carry a prebuilt analysis URL with the whole solution line loaded (steppable
+    // on the board); game positions just open the FEN.
+    return this.row.lichess_line_url || "https://lichess.org/analysis/" + this.row.fen.replaceAll(" ", "_");
   },
   get metaEntries() {
     if (!this.row) return [];
