@@ -14,6 +14,7 @@ import json
 from pathlib import Path
 
 import config
+import engines
 import evaluate
 
 
@@ -34,6 +35,10 @@ def rescore_dir(run_dir: Path) -> tuple[dict, dict] | None:
         )
         for r in rows
     ]
+
+    # Make sure each legal candidate move is graded in the dataset's Stockfish column.
+    dataset = str(old.get("dataset", "?"))
+    engines.ensure_candidate_grades(dataset, results)
 
     alias = str(old.get("model", "?"))
     provider = old.get("provider")

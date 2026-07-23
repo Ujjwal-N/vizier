@@ -28,6 +28,10 @@ MODELS: dict[str, ModelSpec] = {
         "provider": "mlx",
         "model_id": "mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit",
     },
+    "gemma4b": {
+        "provider": "mlx",
+        "model_id": "mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit",
+    },
     "gemini-flash": {
         "provider": "gemini",
         "model_id": "gemini-3.5-flash",
@@ -72,9 +76,19 @@ DATA_ROOT: Path = PROJECT_ROOT / "data" / "runs"
 # download.py). The immutable source of truth that positions are read from.
 GAMES_DIR: Path = PROJECT_ROOT / "data" / "games"
 
+# Lichess puzzle DB: the CC0 puzzle dump as a HF dataset of parquet shards (auto-converted
+# from Lichess's csv.zst), the source of truth for puzzle datasets (see download.py /
+# prepare.materialize_puzzles). Cached under data/ (ignored), same as the games dump.
+PUZZLE_DATASET: str = "Lichess/chess-puzzles"
+PUZZLE_DIR: Path = PROJECT_ROOT / "data" / "puzzles"
+
 # Derived positions dataset: denormalized, sharded parquet materialized from the
 # game dump by prepare.py (one row per sampled position).
 POSITIONS_DIR: Path = PROJECT_ROOT / "data" / "positions"
+
+# lc0 network weights (the BT4 policy net used for no-search policy). Large (~365 MB),
+# gitignored, fetched by `download.py lc0-net` (engines.py fails loud if it's absent).
+LC0_DIR: Path = PROJECT_ROOT / ".lc0"
 
 # Dataset registry ledger. Lives outside data/ (which is gitignored) so the catalog
 # of dataset recipes is version-controlled; the datasets themselves stay ignored.

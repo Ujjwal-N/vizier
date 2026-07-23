@@ -1,0 +1,26 @@
+{
+  "dataset": "smoke",
+  "n_positions": 10,
+  "n_parse_fail": 0,
+  "total_candidate_moves": 24,
+  "legal_candidate_moves": 17,
+  "candidate_legal_pct": 70.8,
+  "positions_all_candidates_legal": 5,
+  "all_candidates_legal_pct": 50.0,
+  "positions_played_move_matched": 1,
+  "played_move_matched_pct": 10.0,
+  "avg_candidates_per_position": 2.4,
+  "model": "gemma4b",
+  "model_id": "mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit",
+  "provider": "mlx",
+  "generation": {
+    "max_tokens": 4096,
+    "temp": 0.0,
+    "top_p": 1.0
+  },
+  "usage": {
+    "input_tokens": 3334,
+    "output_tokens": 13938
+  },
+  "seed": 0
+}

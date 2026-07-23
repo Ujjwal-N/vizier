@@ -21,6 +21,7 @@ from datetime import datetime
 from pathlib import Path
 
 import config
+import engines
 import prepare
 
 _REGISTRY = config.REGISTRY_FILE
@@ -67,6 +68,12 @@ def _source() -> dict:
     return {"partitions": m.get("partitions", []), "n_files": m.get("n_files", 0)}
 
 
+def _annotate(name: str) -> None:
+    """Run the maia/lc0/stockfish annotation pass on a freshly created dataset."""
+    print(f"Annotating engines (maia/lc0/stockfish) for '{name}' ...")
+    engines.annotate_dataset(name, engines.ALL_ENGINES, limit=None, force=False)
+
+
 def cmd_create(args: argparse.Namespace) -> None:
     registry = _load()
     if _find(registry, args.name):
@@ -107,11 +114,59 @@ def cmd_create(args: argparse.Namespace) -> None:
         "stats": stats,
         "created_at": datetime.now().isoformat(timespec="seconds"),
     }
+    # Annotate before registering: if engine setup fails we must not leave a registered
+    # but unannotated dataset (which would then block re-running create as a duplicate).
+    _annotate(args.name)
     registry.append(record)
     _save(registry)
     print(
         f"Created '{args.name}': {stats['n_positions']:,} positions from "
         f"{stats['n_games']:,} games in {stats['n_shards']} shard(s)."
+    )
+
+
+def cmd_create_puzzles(args: argparse.Namespace) -> None:
+    registry = _load()
+    if _find(registry, args.name):
+        raise SystemExit(
+            f"dataset '{args.name}' already exists (delete it or pick another name)"
+        )
+    db_path = config.PUZZLE_DIR / "puzzles.parquet"
+    if not db_path.exists():
+        raise SystemExit("puzzle DB not found — run: uv run download.py puzzles")
+    out_dir = _dataset_dir(args.name)
+    print(f"Materializing puzzles '{args.name}' from {db_path.name} ...")
+    stats = prepare.materialize_puzzles(
+        out_dir,
+        db_path=db_path,
+        min_rating=args.min_rating,
+        max_rating=args.max_rating,
+        max_positions=args.max_positions,
+        max_rd=args.max_rd,
+    )
+    record = {
+        "name": args.name,
+        "tags": _parse_tags(args.tags) or ["puzzles", "lichess"],
+        "spec": {
+            "source": "lichess_puzzles",
+            "min_rating": args.min_rating,
+            "max_rating": args.max_rating,
+            "max_positions": args.max_positions,
+            "max_rd": args.max_rd,
+        },
+        "source": {"puzzle_db": config.PUZZLE_DATASET, "license": "CC0"},
+        "stats": stats,
+        "created_at": datetime.now().isoformat(timespec="seconds"),
+    }
+    # Annotate before registering: if engine setup fails we must not leave a registered
+    # but unannotated dataset (which would then block re-running create as a duplicate).
+    _annotate(args.name)
+    registry.append(record)
+    _save(registry)
+    print(
+        f"Created '{args.name}': {stats['n_positions']:,} puzzles "
+        f"(rating {stats['rating_min']}–{stats['rating_max']}, "
+        f"mean {stats['rating_mean']}) in {stats['n_shards']} shard(s)."
     )
 
 
@@ -172,6 +227,18 @@ def main() -> None:
     create.add_argument("--seed", type=int, default=config.SEED)
     create.add_argument("--tags", default=None, help="comma-separated")
     create.set_defaults(func=cmd_create)
+
+    puzzles = sub.add_parser(
+        "create-puzzles", help="import Lichess puzzles as a rating-stratified dataset"
+    )
+    puzzles.add_argument("name")
+    puzzles.add_argument("--min-rating", type=int, default=0)
+    puzzles.add_argument("--max-rating", type=int, default=None)
+    puzzles.add_argument("--max-positions", type=int, required=True)
+    puzzles.add_argument("--max-rd", type=int, default=85,
+                         help="drop puzzles whose RatingDeviation exceeds this")
+    puzzles.add_argument("--tags", default=None, help="comma-separated")
+    puzzles.set_defaults(func=cmd_create_puzzles)
 
     ls = sub.add_parser("list", help="list datasets")
     ls.add_argument("--tag", default=None)

@@ -38,6 +38,12 @@ models/
 data/*
 !data/positions/
 !data/runs/
+# Engine annotations are derived (a pure function of the positions + engine versions);
+# regenerate with engines.py instead of committing them. Overrides the re-include above.
+data/positions/*/engines.jsonl*
 data/games/
 # Transient in-flight batch state (deleted on finalize); never commit a pending job.
 data/runs/*/pending.json
+
+# lc0 network weights (large, downloadable)
+.lc0/

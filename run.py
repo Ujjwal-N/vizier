@@ -3,10 +3,12 @@
 import argparse
 import json
 from datetime import datetime
+from pathlib import Path
 
 import mlx.core as mx
 
 import config
+import engines
 import evaluate
 import inference
 import prompt
@@ -18,6 +20,10 @@ def _format_candidates(candidates: list[Candidate]) -> str:
     return "; ".join(
         f"{c['move']}({'legal' if c['legal'] else 'ILLEGAL'})" for c in candidates
     )
+
+
+def _load_results(path: Path) -> list[dict]:
+    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
 
 
 def main() -> None:
@@ -38,6 +44,13 @@ def main() -> None:
         help="cap positions to run (default: the whole dataset)",
     )
     parser.add_argument("--seed", type=int, default=config.SEED)
+    parser.add_argument(
+        "--resume",
+        metavar="RUN_DIR",
+        default=None,
+        help="continue a previous run directory, skipping the positions already in its "
+        "results.jsonl (durable — survives across sessions/reboots)",
+    )
     args = parser.parse_args()
 
     ds = registry.get(args.dataset)
@@ -47,18 +60,44 @@ def main() -> None:
     denom = min(total, args.limit) if args.limit else total
 
     mx.random.seed(args.seed)
-    run_dir = config.DATA_ROOT / datetime.now().strftime("%Y%m%d_%H%M%S")
-    run_dir.mkdir(parents=True, exist_ok=True)
-    print(f"Run directory: {run_dir}")
+    if args.resume:
+        run_dir = Path(args.resume)
+        if not (run_dir / "results.jsonl").is_file():
+            raise SystemExit(f"--resume: no results.jsonl in {run_dir}")
+        # If the run already has a summary (a completed run being extended), reject
+        # resuming it under a different dataset/model — otherwise new results append to
+        # the old file and the rewritten summary would misreport the run's provenance.
+        prior = run_dir / "summary.json"
+        if prior.is_file():
+            meta = json.loads(prior.read_text())
+            for field, want in (("dataset", args.dataset), ("model", args.model)):
+                got = meta.get(field)
+                if got is not None and got != want:
+                    raise SystemExit(
+                        f"--resume: {run_dir} is a '{field}={got}' run but you passed "
+                        f"'{field}={want}' — resume with the original arguments"
+                    )
+        results = _load_results(run_dir / "results.jsonl")
+        done_ids = {r["position_id"] for r in results}
+        print(f"Resuming {run_dir}: {len(results)} positions already done")
+    else:
+        run_dir = config.DATA_ROOT / datetime.now().strftime("%Y%m%d_%H%M%S")
+        run_dir.mkdir(parents=True, exist_ok=True)
+        results = []
+        done_ids = set()
+        print(f"Run directory: {run_dir}")
     print(f"Dataset: {args.dataset} ({denom:,} positions)")
     spec = config.MODELS[args.model]
     print(f"Loading model {args.model} ({spec['provider']}: {spec['model_id']}) ...")
     engine = inference.load_engine(args.model)
 
-    results: list[dict] = []
-    results_f = (run_dir / "results.jsonl").open("w")
+    # Append on resume so earlier positions are preserved; the file is flushed per
+    # position, so a killed run always leaves complete lines to pick back up from.
+    results_f = (run_dir / "results.jsonl").open("a" if args.resume else "w")
     try:
         for row in registry.iter_dataset(args.dataset, args.limit):
+            if row["position_id"] in done_ids:
+                continue
             messages = prompt.build_messages(row["fen"])
             try:
                 gen = engine.generate(messages)
@@ -80,6 +119,8 @@ def main() -> None:
             )
     finally:
         results_f.close()
+
+    engines.ensure_candidate_grades(args.dataset, results)
 
     summary = evaluate.summarize(
         dataset=args.dataset,

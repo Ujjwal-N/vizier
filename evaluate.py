@@ -19,6 +19,10 @@ def build_result(
     `prompt_text` is the exact prompt sent, stored verbatim for later reuse (e.g.
     distillation). When None it is reconstructed from the current template — used to
     backfill older runs that predate prompt storage.
+
+    Candidate moves aren't graded here — Stockfish evals live in the dataset's grade
+    column (engines.ensure_dataset_graded), which run.py/rescore.py populate and the
+    viewer/report read by move uci.
     """
     if prompt_text is None:
         prompt_text = prompt_mod.build_messages(str(row["fen"]))[0]["content"]

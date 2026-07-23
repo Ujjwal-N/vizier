@@ -13,114 +13,367 @@
 <main x-data="viewer" x-cloak>
   <header>
     <h1>position viewer</h1>
-    <label>Dataset:
-      <select id="dsSel" x-model="dsName" @change="onDataset()">
-        <option value="">— dataset —</option>
-        <template x-for="o in datasets" :key="o.value">
-          <option :value="o.value" x-text="o.label"></option>
-        </template>
-      </select>
-    </label>
-    <label>Model:
-      <select id="modelSel" x-model="modelName" @change="onModel()" :disabled="!models.length">
-        <option value="">— model —</option>
-        <template x-for="m in models" :key="m">
-          <option :value="m" x-text="m"></option>
-        </template>
-      </select>
-    </label>
-    <span class="posid" x-show="row" x-text="currentId"></span>
-    <label class="filter" x-show="mode === 'run'">
-      <input type="checkbox" x-model="illegalOnly" @change="onFilter()">
-      illegal only
-    </label>
-    <span class="counter" x-text="`${total ? i + 1 : 0} / ${total}`"></span>
+    <div class="toggle">
+      <button :class="{active: view === 'puzzles'}" @click="setView('puzzles')" x-text="`Puzzles (${counts.puzzles})`"></button>
+      <button :class="{active: view === 'positions'}" @click="setView('positions')" x-text="`Positions (${counts.positions})`"></button>
+    </div>
+    <span class="posid" x-show="mode === 'browse' && row" x-text="currentId"></span>
+    <span class="rating-badge" x-show="mode === 'browse' && isPuzzles && puzzle" x-text="`★ ${puzzle?.rating}`" :title="`puzzle rating ${puzzle?.rating} (RD ${puzzle?.rating_deviation})`"></span>
+    <span class="counter" x-show="mode === 'browse'" x-text="`${total ? i + 1 : 0} / ${total}`"></span>
   </header>
 
-  <div class="layout">
-    <div class="board" x-ref="board"></div>
+  <!-- ===================== METRICS ===================== -->
+  <div class="metrics" x-show="mode === 'table' && metrics">
+    <h3 x-text="`${isPuzzles ? 'Puzzle' : 'Position'} metrics · ${metrics?.n_positions} positions (first move only)`"></h3>
 
-    <div class="panel" x-show="mode === 'run' && row">
-      <template x-if="row">
-        <div>
-          <div class="psum">
-            <span x-text="`${row.n_candidates} candidate(s) · ${row.n_legal_candidates} legal`"></span>
-            <span x-show="row.all_candidates_legal"> · all legal ✓</span>
-            <span class="bad" x-show="!row.parse_ok"> · PARSE FAIL</span>
-            <span x-show="thinkingTokens !== null" x-text="` · ${thinkingTokens} thinking tok`"></span>
+    <div class="charts">
+      <template x-if="isPuzzles">
+        <div class="chart">
+          <div class="chart-title">Solve rate <span class="hint">· higher is better</span></div>
+          <div class="vbars">
+            <template x-for="m in sortAsc('solve_rate')" :key="m.name">
+              <div class="vbar-col" :class="{clickable: !m.est}" @click="openScope(m, 'solve')" :title="`${m.name}: ${pct(m.solve_rate)}${m.est ? ' (estimated)' : ' — click to browse'}`">
+                <div class="vbar-plot">
+                  <span class="vbar-val" x-text="pct(m.solve_rate)"></span>
+                  <div class="vbar-fill" :class="m.est ? 'est' : 'good'" :style="`height:${m.solve_rate * 100}%`"></div>
+                </div>
+                <span class="vbar-label" x-text="m.name"></span>
+              </div>
+            </template>
           </div>
-
-          <template x-if="row.position_analysis">
-            <div><h3>Analysis</h3><p x-text="row.position_analysis"></p></div>
-          </template>
-
-          <template x-if="row.ideas && row.ideas.length">
-            <div>
-              <h3>Ideas</h3>
-              <ul><template x-for="idea in row.ideas"><li x-text="idea"></li></template></ul>
-            </div>
-          </template>
-
-          <h3>Candidates</h3>
-          <template x-for="(c, ci) in row.candidates" :key="ci">
-            <div class="cand">
-              <span class="mv" x-text="c.move"></span>
-              <span :class="c.legal ? 'ok' : 'bad'" x-text="c.legal ? 'legal' : 'ILLEGAL'"></span>
-              <span class="uci" x-show="c.move_uci" x-text="c.move_uci"></span>
-              <div class="just" x-show="c.justification" x-text="c.justification"></div>
-            </div>
-          </template>
-
-          <template x-if="thoughtSummary">
-            <div>
-              <h3>Thinking <span class="hint" x-show="thinkingTokens !== null" x-text="`(summary of ${thinkingTokens} hidden tokens)`"></span></h3>
-              <details><summary>thought summary</summary><pre x-text="thoughtSummary"></pre></details>
-            </div>
-          </template>
-
-          <h3>Raw response</h3>
-          <details><summary>show</summary><pre x-text="row.model_raw"></pre></details>
+        </div>
+      </template>
+      <template x-if="isPuzzles">
+        <div class="chart">
+          <div class="chart-title">Puzzle rating <span class="hint">· Glicko-2</span></div>
+          <div class="vbars">
+            <template x-for="m in sortAsc('rating')" :key="m.name">
+              <div class="vbar-col" :title="`${m.name}: ${m.rating ?? '—'}`">
+                <div class="vbar-plot">
+                  <span class="vbar-val" x-text="m.rating ?? '—'"></span>
+                  <div class="vbar-fill" :class="m.est ? 'est' : 'good'" :style="`height:${barPct(m.rating, maxRating)}%`"></div>
+                </div>
+                <span class="vbar-label" x-text="m.name"></span>
+              </div>
+            </template>
+          </div>
+        </div>
+      </template>
+      <template x-if="!isPuzzles">
+        <div class="chart">
+          <div class="chart-title">Avg cp loss <span class="hint">· lower is better</span></div>
+          <div class="vbars">
+            <template x-for="m in sortAsc('avg_cp_loss')" :key="m.name">
+              <div class="vbar-col clickable" @click="openScope(m, 'mistake')" :title="`${m.name}: ${m.avg_cp_loss.toFixed(0)} cp — click for first-move mistakes`">
+                <div class="vbar-plot">
+                  <span class="vbar-val" x-text="m.avg_cp_loss.toFixed(0)"></span>
+                  <div class="vbar-fill bad" :style="`height:${barPct(m.avg_cp_loss, maxLoss)}%`"></div>
+                </div>
+                <span class="vbar-label" x-text="m.name"></span>
+              </div>
+            </template>
+          </div>
+        </div>
+      </template>
+      <template x-if="!isPuzzles">
+        <div class="chart">
+          <div class="chart-title">Mistake rate (top move) <span class="hint">· lower is better</span></div>
+          <div class="vbars">
+            <template x-for="m in sortAsc('mistake_rate')" :key="m.name">
+              <div class="vbar-col clickable" @click="openScope(m, 'mistake')" :title="`${m.name}: ${pct(m.mistake_rate)} — click for first-move mistakes`">
+                <div class="vbar-plot">
+                  <span class="vbar-val" x-text="pct(m.mistake_rate)"></span>
+                  <div class="vbar-fill bad" :style="`height:${m.mistake_rate * 100}%`"></div>
+                </div>
+                <span class="vbar-label" x-text="m.name"></span>
+              </div>
+            </template>
+          </div>
+        </div>
+      </template>
+      <template x-if="!isPuzzles">
+        <div class="chart">
+          <div class="chart-title">Legal rate (top move) <span class="hint">· higher is better</span></div>
+          <div class="vbars">
+            <template x-for="m in sortAsc('legal_rate')" :key="m.name">
+              <div class="vbar-col clickable" @click="openScope(m, 'legal')" :title="`${m.name}: ${pct(m.legal_rate)} — click to browse`">
+                <div class="vbar-plot">
+                  <span class="vbar-val" x-text="pct(m.legal_rate)"></span>
+                  <div class="vbar-fill good" :style="`height:${m.legal_rate * 100}%`"></div>
+                </div>
+                <span class="vbar-label" x-text="m.name"></span>
+              </div>
+            </template>
+          </div>
         </div>
       </template>
     </div>
-  </div>
 
-  <div class="caption" x-show="row">
-    <template x-if="row">
-      <span>
-        <b x-text="row.side_to_move"></b> to move · played <b x-text="row.move_played_san"></b>
-        <template x-if="mode === 'run'">
-          <span> · model: <b x-text="modelMoves || '—'"></b><span class="ok" x-show="row.played_move_matched"> MATCH</span></span>
-        </template>
-        · <a :href="lichessUrl" target="_blank">open in lichess</a>
-      </span>
+    <template x-if="isPuzzles">
+      <table>
+        <thead><tr><th>Model</th><th>Solve rate</th><th>Solved / N</th><th>Puzzle rating</th></tr></thead>
+        <tbody>
+          <template x-for="m in metricRows" :key="m.name">
+            <tr>
+              <td><span class="mv" x-text="m.name"></span> <span class="kind" x-text="m.kind"></span></td>
+              <td class="num" :class="{clickable: !m.est}" @click="openScope(m, 'solve')" x-text="pct(m.solve_rate)"></td>
+              <td class="num dim" :class="{clickable: !m.est}" @click="openScope(m, 'solve')" x-text="`${m.est ? '~' : ''}${m.n_solved} / ${m.n}`"></td>
+              <td class="num" x-text="m.rating ?? '—'"></td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </template>
+
+    <template x-if="!isPuzzles">
+      <table>
+        <thead><tr><th>Model</th><th>Legal rate (top move)</th><th>Avg cp loss</th><th>Mistake rate (top move)</th><th>≥1 candidate a mistake</th><th>N</th></tr></thead>
+        <tbody>
+          <template x-for="m in metricRows" :key="m.name">
+            <tr>
+              <td><span class="mv" x-text="m.name"></span> <span class="kind" x-text="m.kind"></span></td>
+              <td class="num clickable" @click="openScope(m, 'legal')" x-text="m.kind === 'llm' ? `${pct(m.legal_rate)} (${m.legal_top}/${m.n_top})` : pct(m.legal_rate)"></td>
+              <td class="num" x-text="`${m.avg_cp_loss.toFixed(0)} cp (${(m.avg_cp_loss / 100).toFixed(2)} pw)`"></td>
+              <td class="num clickable" @click="openScope(m, 'mistake')" x-text="m.kind === 'llm' ? `${pct(m.mistake_rate)} (${m.mistake_positions}/${m.n_top})` : pct(m.mistake_rate)"></td>
+              <td class="num" :class="{clickable: m.kind === 'llm'}" @click="m.kind === 'llm' && openScope(m, 'any_mistake')" x-text="m.kind === 'llm' ? `${pct(m.any_mistake_rate)} (${m.any_mistake_positions}/${m.n_top})` : '—'"></td>
+              <td class="num dim" x-text="m.n"></td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </template>
+    <p class="hint">Solve rate / cp loss use each model's <b>first</b> move (LLM: top candidate; engines: top-policy / best move). Illegal moves count as mistakes (mistake rates are over <b>all</b> attempted positions; cp loss is over legal moves only).</p>
+
+    <template x-if="isPuzzles">
+      <div class="scatterbox">
+        <div class="chart-title">
+          Solved vs unsolved by puzzle rating
+          <label class="scatter-pick">· model
+            <select x-model="scatterModel">
+              <template x-for="m in scatterModels" :key="m"><option :value="m" x-text="m"></option></template>
+            </select>
+          </label>
+          <span class="hint" x-text="scatter ? `· ${scatter.nSolved}/${scatter.n} solved` : ''"></span>
+          <span class="scatter-legend"><i class="lg solved"></i>solved <i class="lg fail"></i>failed</span>
+        </div>
+        <div class="scatter-holder" x-html="scatterSvg"></div>
+      </div>
     </template>
   </div>
-  <div class="caption" x-show="!row && !(mode === 'run' && illegalOnly)">Select a dataset above.</div>
-  <div class="caption" x-show="!row && mode === 'run' && illegalOnly">No positions with an illegal move in this run. 🎉</div>
 
-  <div class="nav">
-    <button @click="go(-1)" :disabled="i === 0">← prev</button>
-    <button @click="go(1)" :disabled="i >= total - 1">next →</button>
-    <button @click="copyPrompt()" x-text="copyLabel"></button>
-  </div>
+  <!-- ===================== BROWSE ===================== -->
+  <div x-show="mode === 'browse'">
+    <div class="scopebar" x-show="scope">
+      <button class="back" @click="backToMetrics()">← metrics</button>
+      <span class="scope-desc">
+        <b x-text="scope?.name"></b> · <span x-text="scopeLabel"></span>
+        <span class="scope-count" x-text="`(${total})`"></span>
+      </span>
+      <button @click="toggleScope()" x-text="complementLabel"></button>
+      <span class="rating-filter" x-show="isPuzzles">
+        rating
+        <input type="number" name="ratingMin" min="0" step="100" x-model.number="ratingMin" @input="onRating()" placeholder="min">
+        –
+        <input type="number" name="ratingMax" min="0" step="100" x-model.number="ratingMax" @input="onRating()" placeholder="max">
+      </span>
+    </div>
 
-  <details class="metawrap" x-show="row">
-    <summary>metadata</summary>
-    <table><tbody>
-      <template x-for="[k, v] in metaEntries" :key="k">
-        <tr><td class="k" x-text="k"></td><td class="v" x-text="v === null ? '—' : v"></td></tr>
-      </template>
-    </tbody></table>
-  </details>
+    <div class="layout">
+      <div class="board" x-ref="board"></div>
 
-  <div class="runstats" x-show="mode === 'run' && summaryRows.length">
-    <h3>Run summary</h3>
-    <div class="stats-grid">
-      <template x-for="[k, v] in summaryRows" :key="k">
-        <div class="stat"><span class="sk" x-text="k"></span><span class="sv" x-text="v"></span></div>
+      <div class="panel" x-show="row">
+        <div class="tabs">
+          <button :class="{active: panelTab === 'model'}" @click="selectTab('model')">Model</button>
+          <button :class="{active: panelTab === 'maia'}" @click="selectTab('maia')">Maia 2600</button>
+          <button :class="{active: panelTab === 'lc0'}" @click="selectTab('lc0')">lc0</button>
+          <button :class="{active: panelTab === 'sf10'}" @click="selectTab('sf10')">SF d10</button>
+          <button :class="{active: panelTab === 'sf'}" @click="selectTab('sf')">Stockfish</button>
+        </div>
+
+        <template x-if="panelTab === 'maia'">
+          <div class="tab-pane">
+            <div class="psum">maia3-79m · Elo 2600 · P(human move) · SF eval (White), depth 15</div>
+            <div class="poseval">Position: <b x-text="fmtEval(sfPos)"></b></div>
+            <ol class="move-list">
+              <template x-for="m in maia.moves" :key="m.uci">
+                <li>
+                  <span class="mv" x-text="m.san"></span>
+                  <span class="uci" x-text="m.uci"></span>
+                  <span class="prob" x-text="(m.policy * 100).toFixed(1) + '%'"></span>
+                  <span class="eval" x-text="fmtEval(sfEval(m.uci))"></span>
+                </li>
+              </template>
+            </ol>
+          </div>
+        </template>
+
+        <template x-if="panelTab === 'lc0'">
+          <div class="tab-pane">
+            <div class="psum">lc0 BT4 (185M) · no search · P(policy) · SF eval (White), depth 15</div>
+            <div class="poseval">Position: <b x-text="fmtEval(sfPos)"></b></div>
+            <ol class="move-list">
+              <template x-for="m in lc0.moves" :key="m.uci">
+                <li>
+                  <span class="mv" x-text="m.san"></span>
+                  <span class="uci" x-text="m.uci"></span>
+                  <span class="prob" x-text="(m.policy * 100).toFixed(1) + '%'"></span>
+                  <span class="eval" x-text="fmtEval(sfEval(m.uci))"></span>
+                </li>
+              </template>
+            </ol>
+          </div>
+        </template>
+
+        <template x-if="panelTab === 'sf10'">
+          <div class="tab-pane">
+            <div class="psum">Stockfish · depth 10 · multi-PV top 5 · SF eval (White), depth 15</div>
+            <div class="poseval">Position: <b x-text="fmtEval(sfPos)"></b></div>
+            <ol class="move-list no-policy">
+              <template x-for="m in sf10.moves" :key="m.uci">
+                <li>
+                  <span class="mv" x-text="m.san"></span>
+                  <span class="uci" x-text="m.uci"></span>
+                  <span class="eval" x-text="fmtEval(sfEval(m.uci))"></span>
+                </li>
+              </template>
+            </ol>
+          </div>
+        </template>
+
+        <template x-if="panelTab === 'sf'">
+          <div class="tab-pane">
+            <div class="psum">Stockfish · depth 15 · best moves (White POV eval)</div>
+            <div class="poseval">
+              Position: <b x-text="fmtEval(sfPos)"></b>
+              <span class="hint" x-show="sf.static_eval !== null && sf.static_eval !== undefined" x-text="` · NNUE ${sf.static_eval}`"></span>
+            </div>
+            <ol class="move-list no-policy">
+              <template x-for="m in sfTop" :key="m.uci">
+                <li>
+                  <span class="mv" x-text="m.san"></span>
+                  <span class="uci" x-text="m.uci"></span>
+                  <span class="eval" x-text="fmtEval(sfEval(m.uci))"></span>
+                </li>
+              </template>
+            </ol>
+          </div>
+        </template>
+
+        <template x-if="panelTab === 'model'">
+          <div class="tab-pane">
+            <div class="psum" x-show="!browserModels.length">No model ran on this position.</div>
+
+            <template x-if="browserModels.length">
+              <div>
+                <label>Model:
+                  <select x-model="browserModel" @change="ensureModel()">
+                    <template x-for="m in browserModels" :key="m"><option :value="m" x-text="m"></option></template>
+                  </select>
+                </label>
+                <span class="psum" x-show="thinkingTokens !== null" x-text="` · ${thinkingTokens} thinking tok`"></span>
+              </div>
+            </template>
+
+            <template x-if="gen">
+              <div>
+                <div class="poseval">
+                  <span x-text="`${gen.n_candidates} candidate(s) · ${gen.n_legal_candidates} legal`"></span>
+                  · Position (White): <b x-text="fmtEval(sfPos)"></b>
+                </div>
+
+                <template x-if="gen.position_analysis">
+                  <div><h3>Analysis</h3><p x-text="gen.position_analysis"></p></div>
+                </template>
+
+                <h3>Candidates <span class="hint">— with maia / lc0 / SF d10 agreement</span></h3>
+                <template x-for="(c, ci) in candidates" :key="ci">
+                  <div class="cand" :class="{mistake: c.is_mistake}">
+                    <span class="mv" x-text="c.move"></span>
+                    <span :class="c.legal ? 'ok' : 'bad'" x-text="c.legal ? 'legal' : 'ILLEGAL'"></span>
+                    <span class="uci" x-show="c.move_uci" x-text="c.move_uci"></span>
+                    <span class="eval" x-show="c.legal && c.move_uci" x-text="fmtEval(sfEval(c.move_uci))"></span>
+                    <span class="tag mistake-tag" x-show="c.is_mistake && c.legal">mistake</span>
+                    <span class="tag maia" x-show="engMoveFor(c.move_uci, 'maia')" x-text="`maia #${engMoveFor(c.move_uci,'maia')?.rank} (${(engMoveFor(c.move_uci,'maia')?.policy*100).toFixed(0)}%)`"></span>
+                    <span class="tag lc0" x-show="engMoveFor(c.move_uci, 'lc0')" x-text="`lc0 #${engMoveFor(c.move_uci,'lc0')?.rank} (${(engMoveFor(c.move_uci,'lc0')?.policy*100).toFixed(0)}%)`"></span>
+                    <span class="tag sf10" x-show="engMoveFor(c.move_uci, 'sf10')" x-text="`SF d10 #${engMoveFor(c.move_uci,'sf10')?.rank}`"></span>
+                    <div class="just" x-show="c.justification" x-text="c.justification"></div>
+                  </div>
+                </template>
+
+                <template x-if="engineExtras.length">
+                  <div>
+                    <h3>Engine moves the model didn't propose</h3>
+                    <template x-for="e in engineExtras" :key="e.uci">
+                      <div class="cand extra">
+                        <span class="mv" x-text="e.san"></span>
+                        <span class="uci" x-text="e.uci"></span>
+                        <span class="eval" x-text="fmtEval(sfEval(e.uci))"></span>
+                        <span class="tag maia" x-show="e.maia" x-text="`maia #${e.maia?.rank} (${(e.maia?.policy*100).toFixed(0)}%)`"></span>
+                        <span class="tag lc0" x-show="e.lc0" x-text="`lc0 #${e.lc0?.rank} (${(e.lc0?.policy*100).toFixed(0)}%)`"></span>
+                        <span class="tag sf10" x-show="e.sf10" x-text="`SF d10 #${e.sf10?.rank}`"></span>
+                      </div>
+                    </template>
+                  </div>
+                </template>
+
+                <template x-if="thoughtSummary">
+                  <div>
+                    <h3>Thinking <span class="hint" x-show="thinkingTokens !== null" x-text="`(summary of ${thinkingTokens} hidden tokens)`"></span></h3>
+                    <details><summary>thought summary</summary><pre x-text="thoughtSummary"></pre></details>
+                  </div>
+                </template>
+
+                <h3>Raw response</h3>
+                <details><summary>show</summary><pre x-text="gen.model_raw || '—'"></pre></details>
+              </div>
+            </template>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- puzzle context: solution + which models solved it -->
+    <div class="puzzlebox" x-show="row && isPuzzles && puzzle">
+      <div class="puzzle-rating">
+        <span class="rating-num" x-text="puzzle?.rating"></span>
+        <span class="rating-cap">puzzle rating<span class="dim" x-text="` · RD ${puzzle?.rating_deviation}`"></span></span>
+      </div>
+      <div class="poseval">solution first move: <b x-text="row?.move_played_san"></b>
+        <span class="dim" x-show="puzzle?.solution" x-text="` · line: ${(puzzle?.solution || []).join(' ')}`"></span></div>
+      <div class="themes"><template x-for="t in (puzzle?.themes || [])" :key="t"><span class="tag" x-text="t"></span></template></div>
+      <div class="solvedby">
+        <template x-for="m in browserModels" :key="m">
+          <span class="tag" :class="solvedBy(m) ? 'ok' : 'bad'" x-text="`${m}: ${solvedBy(m) ? 'solved ✓' : 'failed ✗'}`"></span>
+        </template>
+      </div>
+    </div>
+
+    <div class="caption" x-show="row">
+      <template x-if="row">
+        <span>
+          <b x-text="row.side_to_move"></b> to move ·
+          <span x-text="isPuzzles ? 'solution' : 'played'"></span> <b x-text="row.move_played_san"></b>
+          · <a :href="lichessUrl" target="_blank">open in lichess</a>
+        </span>
       </template>
     </div>
+    <div class="caption" x-show="!row">No positions match the current filters.</div>
+
+    <div class="nav" x-show="mode === 'browse'">
+      <button @click="go(-1)" :disabled="i === 0">← prev</button>
+      <button @click="go(1)" :disabled="i >= total - 1">next →</button>
+      <button @click="copyPrompt()" x-text="copyLabel"></button>
+      <button @click="copyFen()" x-text="copyFenLabel"></button>
+    </div>
+
+    <details class="metawrap" x-show="row">
+      <summary>metadata</summary>
+      <table><tbody>
+        <template x-for="[k, v] in metaEntries" :key="k">
+          <tr><td class="k" x-text="k"></td><td class="v" x-text="v === null ? '—' : v"></td></tr>
+        </template>
+      </tbody></table>
+    </details>
   </div>
 </main>
 </body>

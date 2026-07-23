@@ -1,4 +1,6 @@
-"""Read local Lichess parquet shards and extract one random middlegame position per game."""
+"""Parse chess positions from local Lichess data — game shards (PGN -> one position per
+mainline ply) and puzzles (FEN + solution line -> the position the solver faces). The
+chess/PGN parsing layer that `prepare.py` assembles dataset rows on top of."""
 
 import io
 import random
@@ -25,12 +27,18 @@ class GameMeta(TypedDict):
     utc_date: str | None
 
 
-class Ply(TypedDict):
-    ply: int
+class Position(TypedDict):
+    """The core of a position — what the eval pipeline consumes, shared by games and
+    puzzles. Provenance (game metadata / puzzle rating) is added around it by prepare.py."""
+
     fen: str
     side_to_move: str
     move_played_san: str
     move_played_uci: str
+
+
+class Ply(Position):
+    ply: int  # mainline index; used to sample game positions and form the position_id
 
 _NEEDED_COLS = [
     "Site",
@@ -98,6 +106,33 @@ def _extract_plies(movetext: str) -> list[Ply]:
         )
         board.push(move)
     return plies
+
+
+def parse_puzzle(fen: str, moves: list[str]) -> Position | None:
+    """The solver's position for a Lichess puzzle: `fen` advanced past the opponent's
+    setup move (`moves[0]`), with the solution's first move (`moves[1]`) as the reference
+    SAN/UCI. None if the moves don't parse or aren't legal. Puzzles carry no ply (that's a
+    game-sampling notion), so this returns the core Position, not a Ply."""
+    if len(moves) < 2:
+        return None
+    try:
+        board = chess.Board(fen)
+        setup = chess.Move.from_uci(moves[0])
+        if setup not in board.legal_moves:
+            return None
+        board.push(setup)
+        solution = chess.Move.from_uci(moves[1])
+        if solution not in board.legal_moves:
+            return None
+        san = board.san(solution)
+    except ValueError:
+        return None
+    return {
+        "fen": board.fen(),
+        "side_to_move": "white" if board.turn == chess.WHITE else "black",
+        "move_played_san": san,
+        "move_played_uci": moves[1],
+    }
 
 
 def _iter_random_rows(rng: random.Random, *, per_group: int = 3) -> Iterator[dict]:

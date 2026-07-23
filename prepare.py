@@ -5,6 +5,7 @@ denormalized, sharded parquet dataset (one row per sampled position, game metada
 inlined for filtering). Reuses the game-reading and PGN helpers in `dataset.py`.
 """
 
+import json
 import random
 from collections.abc import Iterator
 from pathlib import Path
@@ -55,7 +56,7 @@ class PositionRow(TypedDict):
 
     position_id: str
     game_id: str
-    ply: int
+    ply: int | None  # mainline index for game positions; None for puzzles (no sampling ply)
     fen: str
     side_to_move: str
     move_played_san: str
@@ -204,6 +205,128 @@ def materialize(
         "n_positions": n_positions,
         "n_shards": writer.n_shards,
         "n_skipped": n_skipped,
+    }
+
+
+# --- Lichess puzzles ---------------------------------------------------------------
+# A puzzle maps to a PositionRow like a game position does, with two differences: the
+# FEN is advanced past the opponent's setup move (`Moves[0]`), and `move_played` holds
+# the *solution's* first move (`Moves[1]`) — optimal by construction, not a human
+# choice. Puzzle-only fields (rating, themes, full solution) go to a `puzzles.jsonl`
+# sidecar keyed by position_id, mirroring the engines sidecar.
+
+
+class _PuzzleRaw(TypedDict):
+    """One row of the Lichess puzzle parquet, typed as pyarrow -> Python maps it."""
+
+    PuzzleId: str
+    GameId: str | None
+    FEN: str
+    Moves: str
+    Rating: int
+    RatingDeviation: int
+    Popularity: int
+    NbPlays: int
+    Themes: list[str] | None
+    OpeningTags: list[str] | None
+
+
+def _stream_puzzle_rows(db_path: Path) -> Iterator[_PuzzleRaw]:
+    """Yield puzzle rows from the HF parquet shard. iter_batches reads row groups lazily,
+    so a caller that stops early (sample filled) only touches the first few. The one cast
+    is the boundary where pyarrow's untyped rows gain the _PuzzleRaw shape."""
+    pf = pq.ParquetFile(str(db_path))
+    cols = list(_PuzzleRaw.__annotations__)
+    for batch in pf.iter_batches(batch_size=50_000, columns=cols):
+        for row in batch.to_pylist():
+            yield cast(_PuzzleRaw, row)
+
+
+def _puzzle_row(row: _PuzzleRaw) -> tuple[PositionRow, dict[str, object]] | None:
+    """Map one puzzle parquet row to (PositionRow, sidecar_meta); None if unparseable.
+    The chess work (advance past the setup move, derive SAN) lives in dataset.parse_puzzle;
+    here we only assemble the row + sidecar."""
+    moves = row["Moves"].split()
+    core = dataset.parse_puzzle(row["FEN"], moves)
+    if core is None:
+        return None
+
+    pid = row["PuzzleId"]
+    opening_list = row["OpeningTags"] or []
+    opening = " ".join(opening_list) or None
+    pos: PositionRow = {
+        "position_id": pid,
+        "game_id": pid,
+        "ply": None,
+        "fen": core["fen"],
+        "side_to_move": core["side_to_move"],
+        "move_played_san": core["move_played_san"],
+        "move_played_uci": core["move_played_uci"],
+        "white_elo": None,
+        "black_elo": None,
+        "result": None,
+        "eco": None,
+        "opening": opening,
+        "time_control": None,
+        "termination": None,
+        "utc_date": None,
+        "has_eval": False,
+    }
+    meta: dict[str, object] = {
+        "position_id": pid,
+        "puzzle_id": pid,
+        "rating": row["Rating"],
+        "rating_deviation": row["RatingDeviation"],
+        "popularity": row["Popularity"],
+        "nb_plays": row["NbPlays"],
+        "themes": row["Themes"] or [],
+        "setup_move": moves[0],
+        "solution": moves[1:],
+        "game_id": row["GameId"] or None,
+        "opening_tags": opening_list,
+    }
+    return pos, meta
+
+
+def materialize_puzzles(
+    out_dir: Path,
+    *,
+    db_path: Path,
+    min_rating: int,
+    max_rating: int | None,
+    max_positions: int,
+    max_rd: int,
+    shard_size: int = 10_000,
+) -> dict:
+    """Sample up to `max_positions` puzzles whose rating is in [min_rating, max_rating]
+    (and RatingDeviation <= max_rd), writing a positions dataset plus a `puzzles.jsonl`
+    sidecar under `out_dir`; return stats. Mirrors `materialize`'s rating-range +
+    max-positions interface; stratify by band at analysis time via the sidecar rating."""
+    writer = _ShardWriter(out_dir, shard_size)
+    ratings: list[int] = []
+    with (out_dir / "puzzles.jsonl").open("w") as sidecar:
+        for row in _stream_puzzle_rows(db_path):
+            if len(ratings) >= max_positions:
+                break
+            rating, rd = row["Rating"], row["RatingDeviation"]
+            if rd > max_rd or rating < min_rating:
+                continue
+            if max_rating is not None and rating > max_rating:
+                continue
+            rec = _puzzle_row(row)
+            if rec is None:
+                continue
+            pos, meta = rec
+            writer.add(pos)
+            sidecar.write(json.dumps(meta) + "\n")
+            ratings.append(rating)
+    writer.flush()
+    return {
+        "n_positions": len(ratings),
+        "n_shards": writer.n_shards,
+        "rating_min": min(ratings) if ratings else None,
+        "rating_max": max(ratings) if ratings else None,
+        "rating_mean": round(sum(ratings) / len(ratings)) if ratings else None,
     }
 
 

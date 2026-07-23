@@ -1,16 +1,21 @@
-"""Download Lichess game shards into `data/games/`.
+"""Download source data into `data/` (and the lc0 net into `.lc0/`).
 
-The source dataset is hive-partitioned by year/month. This walks partitions newest
-first (then older and older), downloading shards until the stored size crosses
-`--target-gb`. What's already on disk is tracked in `manifest.json`, so a rerun with a
-larger target continues from the next un-downloaded shard instead of re-fetching.
-Shards are stored verbatim; movetext keeps its inline eval/clock annotations, which
-downstream PGN parsing ignores.
+Usage:
+  download.py games [--target-gb N]   Lichess game shards into data/games/ (default 5 GB)
+  download.py puzzles                 one shard of the Lichess puzzle DB into data/puzzles/
+  download.py lc0-net                 the lc0 BT4 policy net into .lc0/
+
+Games: the source dataset is hive-partitioned by year/month; `games` walks partitions
+newest first, downloading shards until the stored size crosses `--target-gb`. What's on
+disk is tracked in `manifest.json`, so a rerun with a larger target continues from the
+next un-downloaded shard. Shards are stored verbatim; movetext keeps its inline eval/clock
+annotations, which downstream PGN parsing ignores.
 """
 
 import argparse
 import json
 import shutil
+import urllib.request
 from typing import cast
 
 from huggingface_hub import HfFileSystem, hf_hub_download
@@ -20,6 +25,53 @@ import config
 _STAGING_DIR = config.GAMES_DIR.parent / "games_staging"
 _MANIFEST = config.GAMES_DIR / "manifest.json"
 _MOVETEXT = "raw (eval and clock annotations intact)"
+
+# lc0 BT4 policy net (the no-search policy tab). ~365 MB, from the official lczero net
+# storage (a plain HTTPS file, not an HF dataset like the games/puzzle dumps).
+_LC0_NET_NAME = "BT4-1024x15x32h-swa-6147500-policytune-332.pb.gz"
+_LC0_NET_URL = f"https://storage.lczero.org/files/networks-contrib/{_LC0_NET_NAME}"
+
+
+def _download_lc0_net(args: argparse.Namespace) -> None:
+    """Fetch the lc0 BT4 policy net (~365 MB) to `.lc0/`. The lc0 analogue of the
+    games/puzzle downloads; staged to a `.part` file then moved so a torn download never
+    looks complete. Kept out of git (see .gitignore)."""
+    config.LC0_DIR.mkdir(parents=True, exist_ok=True)
+    dest = config.LC0_DIR / _LC0_NET_NAME
+    if dest.exists():
+        print(f"lc0 net present: {dest} ({dest.stat().st_size / 1e6:.0f} MB)")
+        return
+    print(f"Downloading lc0 net {_LC0_NET_NAME} (~365 MB) from storage.lczero.org ...")
+    staged = dest.with_name(dest.name + ".part")
+    # storage.lczero.org 403s the default Python-urllib UA; any other UA is fine.
+    req = urllib.request.Request(_LC0_NET_URL, headers={"User-Agent": "vizier (lc0 net fetch)"})
+    with urllib.request.urlopen(req) as resp, staged.open("wb") as out:
+        shutil.copyfileobj(resp, out)
+    staged.replace(dest)
+    print(f"  -> {dest} ({dest.stat().st_size / 1e6:.0f} MB)")
+
+
+def _download_puzzles(args: argparse.Namespace) -> None:
+    """Fetch one shard (~2M puzzles, plenty to sample from) of the Lichess puzzle DB to
+    `data/puzzles/puzzles.parquet`. The puzzle analogue of the games download below."""
+    config.PUZZLE_DIR.mkdir(parents=True, exist_ok=True)
+    fs = HfFileSystem()
+    base = f"datasets/{config.PUZZLE_DATASET}/data"
+    shard = sorted(
+        f["name"] for f in cast(list[dict], fs.ls(base, detail=True))
+        if f["name"].endswith(".parquet")
+    )[0]
+    filename = shard.split(f"{config.PUZZLE_DATASET}/", 1)[1]
+    print(f"Downloading puzzle DB shard {filename} from {config.PUZZLE_DATASET} ...")
+    staged = config.PUZZLE_DIR / "_staging"
+    downloaded = hf_hub_download(
+        repo_id=config.PUZZLE_DATASET, repo_type="dataset",
+        filename=filename, local_dir=str(staged),
+    )
+    dest = config.PUZZLE_DIR / "puzzles.parquet"
+    shutil.move(downloaded, dest)
+    shutil.rmtree(staged, ignore_errors=True)
+    print(f"  -> {dest} ({dest.stat().st_size / 1e6:.0f} MB)")
 
 
 def _empty_manifest() -> dict:
@@ -83,16 +135,9 @@ def _rel(name: str) -> str:
     return name.split(f"{config.DATASET}/", 1)[1]
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--target-gb",
-        type=float,
-        default=5.0,
-        help="download shards (newest partition first) until stored size crosses this",
-    )
-    args = parser.parse_args()
-
+def _download_games(args: argparse.Namespace) -> None:
+    """Download Lichess game shards (newest partition first) until the stored size crosses
+    `--target-gb`, resuming from the manifest ledger."""
     fs = HfFileSystem()
     manifest = _load_manifest()
     shards = manifest["shards"]
@@ -152,6 +197,31 @@ def main() -> None:
         f"Done. {len(shards)} shard(s), {total_bytes / 1e9:.2f} GB, "
         f"partitions: {', '.join(manifest['partitions'])}"
     )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    games = sub.add_parser("games", help="download Lichess game shards into data/games/")
+    games.add_argument(
+        "--target-gb",
+        type=float,
+        default=5.0,
+        help="download shards (newest partition first) until stored size crosses this",
+    )
+    games.set_defaults(func=_download_games)
+
+    puzzles = sub.add_parser("puzzles", help="download one shard of the Lichess puzzle DB")
+    puzzles.set_defaults(func=_download_puzzles)
+
+    lc0 = sub.add_parser("lc0-net", help="download the lc0 BT4 policy net into .lc0/")
+    lc0.set_defaults(func=_download_lc0_net)
+
+    args = parser.parse_args()
+    args.func(args)
 
 
 if __name__ == "__main__":

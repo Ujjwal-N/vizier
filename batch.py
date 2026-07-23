@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import config
+import engines
 import evaluate
 import inference
 import prompt
@@ -140,6 +141,8 @@ def _finalize(run_dir: Path, job: object, pending: dict) -> None:
             results.append(result)
             f.write(json.dumps(result) + "\n")
 
+    engines.ensure_candidate_grades(pending["dataset"], results)
+
     summary = evaluate.summarize(
         dataset=pending["dataset"],
         results=results,
@@ -186,19 +189,30 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    sub = parser.add_subparsers(dest="cmd", required=True)
+    sub = parser.add_subparsers(dest="command", required=True)
 
     s = sub.add_parser("submit", help="queue a batch job")
     s.add_argument("--dataset", required=True)
-    s.add_argument("--model", choices=sorted(config.MODELS), default=config.DEFAULT_MODEL)
+    s.add_argument(
+        "--model", choices=sorted(config.MODELS), default=config.DEFAULT_MODEL
+    )
     s.add_argument("--limit", type=int, default=None)
     s.add_argument("--seed", type=int, default=config.SEED)
     s.set_defaults(func=submit)
 
     f = sub.add_parser("fetch", help="poll and finalize pending job(s)")
-    f.add_argument("run_dir", nargs="?", default=None, help="specific run dir (default: all pending)")
-    f.add_argument("--wait", action="store_true", help="block until the job is terminal")
-    f.add_argument("--poll", type=int, default=30, help="poll interval seconds when --wait")
+    f.add_argument(
+        "run_dir",
+        nargs="?",
+        default=None,
+        help="specific run dir (default: all pending)",
+    )
+    f.add_argument(
+        "--wait", action="store_true", help="block until the job is terminal"
+    )
+    f.add_argument(
+        "--poll", type=int, default=30, help="poll interval seconds when --wait"
+    )
     f.set_defaults(func=fetch)
 
     args = parser.parse_args()

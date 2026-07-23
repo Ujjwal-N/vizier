@@ -1,0 +1,26 @@
+{
+  "dataset": "100",
+  "n_positions": 100,
+  "n_parse_fail": 0,
+  "total_candidate_moves": 239,
+  "legal_candidate_moves": 173,
+  "candidate_legal_pct": 72.4,
+  "positions_all_candidates_legal": 53,
+  "all_candidates_legal_pct": 53.0,
+  "positions_played_move_matched": 18,
+  "played_move_matched_pct": 18.0,
+  "avg_candidates_per_position": 2.39,
+  "model": "gemma4b",
+  "model_id": "mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit",
+  "provider": "mlx",
+  "generation": {
+    "max_tokens": 4096,
+    "temp": 0.0,
+    "top_p": 1.0
+  },
+  "usage": {
+    "input_tokens": 33480,
+    "output_tokens": 142950
+  },
+  "seed": 0
+}
