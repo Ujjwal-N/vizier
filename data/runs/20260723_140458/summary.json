@@ -1,0 +1,23 @@
+{
+  "dataset": "smoke",
+  "n_positions": 10,
+  "n_parse_fail": 10,
+  "total_candidate_moves": 0,
+  "legal_candidate_moves": 0,
+  "candidate_legal_pct": 0.0,
+  "positions_all_candidates_legal": 0,
+  "all_candidates_legal_pct": 0.0,
+  "positions_played_move_matched": 0,
+  "played_move_matched_pct": 0.0,
+  "avg_candidates_per_position": 0.0,
+  "model": "gemma-31b",
+  "model_id": "gemma-4-31b-it",
+  "provider": "gemini",
+  "generation": {
+    "max_tokens": null,
+    "temp": 0.0,
+    "top_p": 1.0
+  },
+  "usage": {},
+  "seed": 0
+}

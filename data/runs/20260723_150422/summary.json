@@ -1,0 +1,29 @@
+{
+  "dataset": "100",
+  "n_positions": 100,
+  "n_parse_fail": 3,
+  "total_candidate_moves": 203,
+  "legal_candidate_moves": 185,
+  "candidate_legal_pct": 91.1,
+  "positions_all_candidates_legal": 82,
+  "all_candidates_legal_pct": 82.0,
+  "positions_played_move_matched": 27,
+  "played_move_matched_pct": 27.0,
+  "avg_candidates_per_position": 2.03,
+  "model": "gemma-31b",
+  "model_id": "gemma-4-31b-it",
+  "provider": "gemini",
+  "generation": {
+    "max_tokens": 16384,
+    "temp": 0.0,
+    "top_p": 1.0
+  },
+  "usage": {
+    "input_tokens": 31030,
+    "thinking_tokens": 186894,
+    "output_tokens": 31239,
+    "cached_tokens": 0,
+    "total_tokens": 249163
+  },
+  "seed": 0
+}

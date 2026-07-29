@@ -1,0 +1,31 @@
+{
+  "dataset": "puzzles-strat",
+  "n_positions": 800,
+  "n_parse_fail": 0,
+  "total_candidate_moves": 1639,
+  "legal_candidate_moves": 1588,
+  "candidate_legal_pct": 96.9,
+  "positions_all_candidates_legal": 752,
+  "all_candidates_legal_pct": 94.0,
+  "positions_played_move_matched": 662,
+  "played_move_matched_pct": 82.8,
+  "avg_candidates_per_position": 2.05,
+  "model": "gemini-flash",
+  "model_id": "gemini-3.5-flash",
+  "provider": "gemini",
+  "generation": {
+    "max_tokens": null,
+    "temp": 0.0,
+    "top_p": 1.0
+  },
+  "usage": {
+    "input_tokens": 253886,
+    "thinking_tokens": 3329279,
+    "output_tokens": 312523,
+    "cached_tokens": 0,
+    "total_tokens": 3895688
+  },
+  "seed": 0,
+  "batch_job": "batches/43o34we4vhw0nlzr7v9wdkiovdwl7f6k0r7l",
+  "batch": true
+}
