@@ -1,4 +1,9 @@
-"""Parse the model's XML response and check move legality."""
+"""Parse a model's response into candidate moves and check their legality.
+
+One parser per prompt style (config.PromptStyle): "xml" reads this harness's own tag
+format, "c1" reads C1-4B's single `FINAL_ANSWER: <uci>` line. Both produce a ParseResult,
+so everything downstream is format-agnostic.
+"""
 
 import re
 from typing import TypedDict
@@ -6,9 +11,17 @@ from typing import TypedDict
 import chess
 from bs4 import BeautifulSoup
 
+import config
+
 # Leading move-number notation the model often prepends to a SAN move, e.g.
 # "8.Nf3", "8... h6", "12...Qb6". python-chess can't parse these, so strip them.
 _MOVE_NUMBER = re.compile(r"^\s*\d*\.{1,3}\s*")
+
+# C1-4B's answer line, verbatim from the reward function it was trained against (the C1
+# repo's code/chess_reward_function.py extract_chess_move_from_response). Matched with
+# re.search — the FIRST occurrence wins, unlike the xml parser's last-tag rule — and
+# lowercased, so our scoring stays bit-compatible with theirs.
+_C1_ANSWER = re.compile(r"FINAL_ANSWER:\s*([a-h][1-8][a-h][1-8][qrbn]?)", re.IGNORECASE)
 
 
 class Candidate(TypedDict):
@@ -25,7 +38,48 @@ class ParseResult(TypedDict):
     parse_ok: bool
 
 
-def parse_response(raw: str) -> ParseResult:
+def parse_response(
+    raw: str, style: config.PromptStyle = config.DEFAULT_PROMPT_STYLE
+) -> ParseResult:
+    """Extract analysis, ideas, and candidate moves from raw output, per the model's style."""
+    return _parse_c1(raw) if style == "c1" else _parse_xml(raw)
+
+
+def _parse_c1(raw: str) -> ParseResult:
+    """C1-4B emits free-form reasoning, then one `FINAL_ANSWER: <uci>` line.
+
+    Mapped onto ParseResult: the reasoning *preceding* the answer line becomes
+    `position_analysis` (it is prose about the position, and the field the viewer renders as
+    the model's analysis). `ideas` stays empty — the model emits no discrete plan list, and
+    slicing the prose into pseudo-ideas would invent structure that downstream code then
+    counts as real. The single move becomes one candidate with no justification: the
+    reasoning is not per-move and is already stored once as the analysis.
+    """
+    match = _C1_ANSWER.search(raw)
+    if match is None:
+        # No answer line, usually a generation cut off at max_tokens. Keep the whole output
+        # as the analysis so the row stays inspectable, and report the parse failure.
+        return {
+            "position_analysis": raw.strip() or None,
+            "ideas": [],
+            "candidates": [],
+            "parse_ok": False,
+        }
+    candidate: Candidate = {
+        "move": match.group(1).lower(),
+        "justification": None,
+        "legal": False,
+        "move_uci": None,
+    }
+    return {
+        "position_analysis": raw[: match.start()].strip() or None,
+        "ideas": [],
+        "candidates": [candidate],
+        "parse_ok": True,
+    }
+
+
+def _parse_xml(raw: str) -> ParseResult:
     """Extract analysis, ideas, and (move, justification) candidates from raw output.
 
     Uses a lenient HTML parser (tolerates unescaped chars, missing root, and junk

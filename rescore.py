@@ -27,11 +27,23 @@ def rescore_dir(run_dir: Path) -> tuple[dict, dict] | None:
 
     old = json.loads(summary_f.read_text())
     rows = [json.loads(x) for x in results_f.read_text().splitlines() if x.strip()]
+
+    alias = str(old.get("model", "?"))
+    spec = config.MODELS.get(alias)
+    provider = old.get("provider") or (spec["provider"] if spec else None)
+    # Only what the run itself recorded — never the alias's current config, which may have
+    # been re-pointed at a different style since. An untagged run predates prompt styles and
+    # so was necessarily "xml", which is what as_prompt_style resolves it to.
+    style = config.as_prompt_style(old.get("prompt_style"))
     # Preserve a verbatim prompt if the row already has one; otherwise backfill it
     # from the current template (build_result reconstructs when prompt_text is None).
     results = [
         evaluate.build_result(
-            r, r.get("model_raw", ""), r.get("meta", {}), prompt_text=r.get("prompt")
+            r,
+            r.get("model_raw", ""),
+            r.get("meta", {}),
+            prompt_text=r.get("prompt"),
+            style=style,
         )
         for r in rows
     ]
@@ -40,10 +52,6 @@ def rescore_dir(run_dir: Path) -> tuple[dict, dict] | None:
     dataset = str(old.get("dataset", "?"))
     engines.ensure_candidate_grades(dataset, results)
 
-    alias = str(old.get("model", "?"))
-    provider = old.get("provider")
-    if not provider and alias in config.MODELS:
-        provider = config.MODELS[alias]["provider"]
     extra = {k: old[k] for k in ("batch_job", "batch") if k in old}
     new = evaluate.summarize(
         dataset=str(old.get("dataset", "?")),
@@ -53,6 +61,7 @@ def rescore_dir(run_dir: Path) -> tuple[dict, dict] | None:
         provider=str(provider or "?"),
         gen_config=old.get("generation", {}),
         seed=int(old.get("seed", 0)),
+        prompt_style=style,
         extra=extra or None,
     )
 
@@ -65,7 +74,9 @@ def rescore_dir(run_dir: Path) -> tuple[dict, dict] | None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("run_dirs", nargs="*", help="run dirs (default: all under data/runs)")
+    parser.add_argument(
+        "run_dirs", nargs="*", help="run dirs (default: all under data/runs)"
+    )
     args = parser.parse_args()
 
     dirs = (

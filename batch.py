@@ -35,13 +35,27 @@ _TERMINAL = {
 }
 
 
-def _inline_request(fen: str) -> dict:
-    text = prompt.build_messages(fen)[0]["content"]
+def _inline_request(
+    fen: str,
+    thinking_budget: int | None,
+    max_output_tokens: int | None,
+    style: config.PromptStyle,
+) -> dict:
+    text = prompt.build_messages(fen, style)[0]["content"]
+    # Mirror the sync path (inference.GeminiEngine): always request the thought summary,
+    # send thinking_budget only when set (None omits it for models that reject the field).
+    thinking_config: dict[str, object] = {
+        "include_thoughts": inference.THINKING_CONFIG["include_thoughts"]
+    }
+    if thinking_budget is not None:
+        thinking_config["thinking_budget"] = thinking_budget
     cfg: dict[str, object] = {
         "temperature": config.TEMP,
         "top_p": config.TOP_P,
-        "thinking_config": inference.THINKING_CONFIG,
+        "thinking_config": thinking_config,
     }
+    if max_output_tokens is not None:
+        cfg["max_output_tokens"] = max_output_tokens
     return {"contents": [{"role": "user", "parts": [{"text": text}]}], "config": cfg}
 
 
@@ -53,9 +67,17 @@ def submit(args: argparse.Namespace) -> None:
     if ds is None:
         raise SystemExit(f"unknown dataset '{args.dataset}' (see: registry.py list)")
 
+    thinking_budget = spec.get(
+        "thinking_budget", inference.THINKING_CONFIG["thinking_budget"]
+    )
+    max_output_tokens = spec.get("max_output_tokens")
+    style = config.style_of(spec)
     rows = list(registry.iter_dataset(args.dataset, args.limit))
-    prompts = [prompt.build_messages(r["fen"])[0]["content"] for r in rows]
-    src = [_inline_request(r["fen"]) for r in rows]
+    prompts = [prompt.build_messages(r["fen"], style)[0]["content"] for r in rows]
+    src = [
+        _inline_request(r["fen"], thinking_budget, max_output_tokens, style)
+        for r in rows
+    ]
 
     client = inference.gemini_client()
     # src is our list of hand-built request dicts; the SDK types it as list[InlinedRequestDict]
@@ -72,9 +94,10 @@ def submit(args: argparse.Namespace) -> None:
                 "model": args.model,
                 "model_id": spec["model_id"],
                 "provider": "gemini",
+                "prompt_style": style,
                 "seed": args.seed,
                 "gen_config": {
-                    "max_tokens": None,
+                    "max_tokens": max_output_tokens,
                     "temp": config.TEMP,
                     "top_p": config.TOP_P,
                 },
@@ -124,6 +147,9 @@ def _finalize(run_dir: Path, job: object, pending: dict) -> None:
         )
 
     prompts = pending.get("prompts") or [None] * len(rows)
+    # Coerced, not indexed: a job submitted before prompt styles existed has no tag and must
+    # still finalize (as "xml", which is what it was submitted as).
+    style = config.as_prompt_style(pending.get("prompt_style"))
     results: list[dict] = []
     with (run_dir / "results.jsonl").open("w") as f:
         for row, item, prompt_text in zip(rows, responses, prompts):
@@ -136,7 +162,7 @@ def _finalize(run_dir: Path, job: object, pending: dict) -> None:
             else:
                 gen = inference.gemini_generation(resp)
             result = evaluate.build_result(
-                row, gen["text"], gen["meta"], prompt_text=prompt_text
+                row, gen["text"], gen["meta"], prompt_text=prompt_text, style=style
             )
             results.append(result)
             f.write(json.dumps(result) + "\n")
@@ -151,6 +177,7 @@ def _finalize(run_dir: Path, job: object, pending: dict) -> None:
         provider=pending["provider"],
         gen_config=pending["gen_config"],
         seed=pending["seed"],
+        prompt_style=style,
         extra={"batch_job": pending["job_name"], "batch": True},
     )
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2))

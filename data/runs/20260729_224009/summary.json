@@ -1,0 +1,27 @@
+{
+  "dataset": "smoke",
+  "n_positions": 10,
+  "n_parse_fail": 0,
+  "total_candidate_moves": 10,
+  "legal_candidate_moves": 9,
+  "candidate_legal_pct": 90.0,
+  "positions_all_candidates_legal": 9,
+  "all_candidates_legal_pct": 90.0,
+  "positions_played_move_matched": 3,
+  "played_move_matched_pct": 30.0,
+  "avg_candidates_per_position": 1.0,
+  "model": "c1-4b",
+  "model_id": "UofTCSSLab/C1-4B",
+  "provider": "mlx",
+  "prompt_style": "c1",
+  "generation": {
+    "max_tokens": 1024,
+    "temp": 0.0,
+    "top_p": 1.0
+  },
+  "usage": {
+    "input_tokens": 4212,
+    "output_tokens": 1743
+  },
+  "seed": 0
+}

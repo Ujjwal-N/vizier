@@ -59,6 +59,9 @@ def main() -> None:
     total = ds["stats"]["n_positions"]
     denom = min(total, args.limit) if args.limit else total
 
+    spec = config.MODELS[args.model]
+    style = config.style_of(spec)
+
     mx.random.seed(args.seed)
     if args.resume:
         run_dir = Path(args.resume)
@@ -70,7 +73,11 @@ def main() -> None:
         prior = run_dir / "summary.json"
         if prior.is_file():
             meta = json.loads(prior.read_text())
-            for field, want in (("dataset", args.dataset), ("model", args.model)):
+            for field, want in (
+                ("dataset", args.dataset),
+                ("model", args.model),
+                ("prompt_style", style),
+            ):
                 got = meta.get(field)
                 if got is not None and got != want:
                     raise SystemExit(
@@ -87,8 +94,10 @@ def main() -> None:
         done_ids = set()
         print(f"Run directory: {run_dir}")
     print(f"Dataset: {args.dataset} ({denom:,} positions)")
-    spec = config.MODELS[args.model]
-    print(f"Loading model {args.model} ({spec['provider']}: {spec['model_id']}) ...")
+    print(
+        f"Loading model {args.model} ({spec['provider']}: {spec['model_id']}, "
+        f"prompt_style={style}) ..."
+    )
     engine = inference.load_engine(args.model)
 
     # Append on resume so earlier positions are preserved; the file is flushed per
@@ -98,24 +107,30 @@ def main() -> None:
         for row in registry.iter_dataset(args.dataset, args.limit):
             if row["position_id"] in done_ids:
                 continue
-            messages = prompt.build_messages(row["fen"])
+            messages = prompt.build_messages(row["fen"], style)
             try:
                 gen = engine.generate(messages)
             except Exception as e:  # noqa: BLE001 - a bad position shouldn't kill the run
                 print(f"  [{row['position_id']}] generate failed: {type(e).__name__}")
                 gen = {"text": "", "meta": {"error": f"{type(e).__name__}: {e}"}}
             result = evaluate.build_result(
-                row, gen["text"], gen["meta"], prompt_text=messages[0]["content"]
+                row,
+                gen["text"],
+                gen["meta"],
+                prompt_text=messages[0]["content"],
+                style=style,
             )
             results.append(result)
             results_f.write(json.dumps(result) + "\n")
             results_f.flush()
 
             match_mark = " MATCH" if result["played_move_matched"] else ""
+            trunc_mark = " TRUNC" if gen["meta"].get("truncated") else ""
             print(
                 f"[{len(results)}/{denom}] {row['position_id']} "
                 f"played={row['move_played_san']} "
-                f"moves=[{_format_candidates(result['candidates'])}]{match_mark}"
+                f"moves=[{_format_candidates(result['candidates'])}]"
+                f"{match_mark}{trunc_mark}"
             )
     finally:
         results_f.close()
@@ -130,6 +145,7 @@ def main() -> None:
         provider=engine.provider,
         gen_config=engine.gen_config,
         seed=args.seed,
+        prompt_style=style,
     )
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2))
     print(

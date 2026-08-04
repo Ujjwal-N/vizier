@@ -31,11 +31,13 @@ Usage:
 """
 
 import argparse
+import contextlib
+import fcntl
 import json
 import os
 import re
 import shutil
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
@@ -475,6 +477,29 @@ def _load_sidecar(path: Path) -> dict[str, dict]:
     return rows
 
 
+@contextlib.contextmanager
+def _sidecar_lock(sidecar: Path) -> Iterator[None]:
+    """Hold an exclusive lock on a dataset's sidecar for a read-modify-write.
+
+    Every writer of `engines.jsonl` (this CLI's annotate pass and each run's end-of-run
+    grading) rewrites the whole file from a snapshot it read earlier. Without the lock the
+    later writer's snapshot predates the earlier writer's rename, so its own rename silently
+    drops the other's work — and both would race on the same temp filename.
+
+    Both writers hold this across their engine pass, so an annotate run (potentially hours)
+    blocks a concurrent run's grading step for its duration. That is deliberate: results
+    are already written and flushed by then, so waiting is recoverable where a lost grade
+    column is not.
+    """
+    lock_path = sidecar.parent / (SIDECAR_NAME + ".lock")
+    with lock_path.open("w") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)
+
+
 def annotate_dataset(
     name: str, engine_names: Iterable[str], *, limit: int | None, force: bool
 ) -> int:
@@ -486,46 +511,51 @@ def annotate_dataset(
     if not dataset_dir.is_dir():
         raise ValueError(f"unknown dataset: {name}")
     sidecar = dataset_dir / SIDECAR_NAME
+    # Fixed temp name (not pid-suffixed like ensure_dataset_graded's): it doubles as the
+    # crash-resume file read back below, so it has to be findable by the next invocation.
     tmp = sidecar.parent / (SIDECAR_NAME + ".tmp")
 
-    existing: dict[str, dict] = {}
-    if not force:
-        existing = _load_sidecar(sidecar)
-        existing.update(
-            _load_sidecar(tmp)
-        )  # recover partial progress from a prior crash
-
-    all_rows = list(prepare.read_positions(str(dataset_dir)))
-    process_ids = {
-        r["position_id"] for r in (all_rows if limit is None else all_rows[:limit])
-    }
-    reused = sum(
-        1 for r in all_rows if _complete(existing.get(r["position_id"]), engine_names)
-    )
-    print(f"[{name}] {len(all_rows)} positions, {reused} already complete")
-
-    computed = 0
     sidecar.parent.mkdir(parents=True, exist_ok=True)
-    with tmp.open("w") as out:
-        for row in all_rows:
-            pid = row["position_id"]
-            prev = existing.get(pid)
-            if pid in process_ids and not _complete(prev, engine_names):
-                out_row = {
-                    "position_id": pid,
-                    "fen": row["fen"],
-                    **annotate_position(row, engine_names, prev=prev),
-                }
-                computed += 1
-                if computed % 25 == 0:
-                    print(f"  [{name}] computed {computed}")
-            elif prev is not None:
-                out_row = prev
-            else:
-                continue  # outside the --limit window and not previously computed
-            out.write(json.dumps(out_row) + "\n")
-            out.flush()
-    tmp.replace(sidecar)
+    with _sidecar_lock(sidecar):
+        existing: dict[str, dict] = {}
+        if not force:
+            existing = _load_sidecar(sidecar)
+            existing.update(
+                _load_sidecar(tmp)
+            )  # recover partial progress from a prior crash
+
+        all_rows = list(prepare.read_positions(str(dataset_dir)))
+        process_ids = {
+            r["position_id"] for r in (all_rows if limit is None else all_rows[:limit])
+        }
+        reused = sum(
+            1
+            for r in all_rows
+            if _complete(existing.get(r["position_id"]), engine_names)
+        )
+        print(f"[{name}] {len(all_rows)} positions, {reused} already complete")
+
+        computed = 0
+        with tmp.open("w") as out:
+            for row in all_rows:
+                pid = row["position_id"]
+                prev = existing.get(pid)
+                if pid in process_ids and not _complete(prev, engine_names):
+                    out_row = {
+                        "position_id": pid,
+                        "fen": row["fen"],
+                        **annotate_position(row, engine_names, prev=prev),
+                    }
+                    computed += 1
+                    if computed % 25 == 0:
+                        print(f"  [{name}] computed {computed}")
+                elif prev is not None:
+                    out_row = prev
+                else:
+                    continue  # outside the --limit window and not previously computed
+                out.write(json.dumps(out_row) + "\n")
+                out.flush()
+        tmp.replace(sidecar)
     print(f"  [{name}] {computed} computed/updated, {reused} reused")
     return computed
 
@@ -538,23 +568,26 @@ def ensure_dataset_graded(name: str, fen_to_ucis: dict[str, Iterable[str]]) -> i
     sidecar = config.POSITIONS_DIR / name / SIDECAR_NAME
     if not sidecar.is_file():
         return 0
-    rows = [json.loads(x) for x in sidecar.read_text().splitlines() if x.strip()]
-    by_fen = {r["fen"]: r for r in rows}
-    added = 0
-    for fen, ucis in fen_to_ucis.items():
-        r = by_fen.get(fen)
-        if r is None or "sf" not in r:
-            continue
-        column = r["sf"].setdefault("moves", {})
-        before = len(column)
-        ensure_graded(fen, column, ucis)
-        added += len(column) - before
-    if added:
-        tmp = sidecar.parent / (SIDECAR_NAME + ".tmp")
-        with tmp.open("w") as out:
-            for r in rows:
-                out.write(json.dumps(r) + "\n")
-        tmp.replace(sidecar)
+    with _sidecar_lock(sidecar):
+        rows = [json.loads(x) for x in sidecar.read_text().splitlines() if x.strip()]
+        by_fen = {r["fen"]: r for r in rows}
+        added = 0
+        for fen, ucis in fen_to_ucis.items():
+            r = by_fen.get(fen)
+            if r is None or "sf" not in r:
+                continue
+            column = r["sf"].setdefault("moves", {})
+            before = len(column)
+            ensure_graded(fen, column, ucis)
+            added += len(column) - before
+        if added:
+            # Temp name carries the pid: a shared one would let two writers interleave into
+            # the same file and rename a corrupt sidecar into place.
+            tmp = sidecar.parent / f"{SIDECAR_NAME}.{os.getpid()}.tmp"
+            with tmp.open("w") as out:
+                for r in rows:
+                    out.write(json.dumps(r) + "\n")
+            tmp.replace(sidecar)
     return added
 
 

@@ -1,0 +1,27 @@
+{
+  "dataset": "100",
+  "n_positions": 100,
+  "n_parse_fail": 0,
+  "total_candidate_moves": 100,
+  "legal_candidate_moves": 99,
+  "candidate_legal_pct": 99.0,
+  "positions_all_candidates_legal": 99,
+  "all_candidates_legal_pct": 99.0,
+  "positions_played_move_matched": 16,
+  "played_move_matched_pct": 16.0,
+  "avg_candidates_per_position": 1.0,
+  "model": "c1-4b",
+  "model_id": "UofTCSSLab/C1-4B",
+  "provider": "mlx",
+  "prompt_style": "c1",
+  "generation": {
+    "max_tokens": 1024,
+    "temp": 0.0,
+    "top_p": 1.0
+  },
+  "usage": {
+    "input_tokens": 42786,
+    "output_tokens": 16786
+  },
+  "seed": 0
+}

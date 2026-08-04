@@ -1,0 +1,27 @@
+{
+  "dataset": "puzzles-hard10",
+  "n_positions": 10,
+  "n_parse_fail": 0,
+  "total_candidate_moves": 10,
+  "legal_candidate_moves": 10,
+  "candidate_legal_pct": 100.0,
+  "positions_all_candidates_legal": 10,
+  "all_candidates_legal_pct": 100.0,
+  "positions_played_move_matched": 3,
+  "played_move_matched_pct": 30.0,
+  "avg_candidates_per_position": 1.0,
+  "model": "c1-4b",
+  "model_id": "UofTCSSLab/C1-4B",
+  "provider": "mlx",
+  "prompt_style": "c1",
+  "generation": {
+    "max_tokens": 1024,
+    "temp": 0.0,
+    "top_p": 1.0
+  },
+  "usage": {
+    "input_tokens": 3732,
+    "output_tokens": 1746
+  },
+  "seed": 0
+}

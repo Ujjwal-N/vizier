@@ -12,6 +12,8 @@ import config
 
 if TYPE_CHECKING:
     from google import genai
+    from google.genai import types
+    from mlx_lm.generate import GenerationResponse
 
 
 class Generation(TypedDict):
@@ -37,44 +39,52 @@ class MLXEngine:
 
     provider = "mlx"
 
-    def __init__(self, model_id: str) -> None:
+    def __init__(self, model_id: str, max_tokens: int = config.MAX_TOKENS) -> None:
         from mlx_lm import load
         from mlx_lm.sample_utils import make_sampler
 
         self.model_id = model_id
         self._model, self._tokenizer, *_ = load(model_id)
         self._sampler = make_sampler(temp=config.TEMP, top_p=config.TOP_P)
+        self._max_tokens = max_tokens
         self.gen_config: dict[str, object] = {
-            "max_tokens": config.MAX_TOKENS,
+            "max_tokens": max_tokens,
             "temp": config.TEMP,
             "top_p": config.TOP_P,
         }
 
     def generate(self, messages: list[dict]) -> Generation:
-        from mlx_lm import generate
+        from mlx_lm import stream_generate
 
         prompt = self._tokenizer.apply_chat_template(
             messages, add_generation_prompt=True
         )
-        text = generate(
+        # stream_generate rather than generate: only the stream hands back the final
+        # GenerationResponse, carrying the exact token counts and the finish reason that
+        # generate() throws away. Concatenating every chunk's text reproduces generate()'s
+        # return value.
+        chunks: list[str] = []
+        last: "GenerationResponse | None" = None
+        for response in stream_generate(
             self._model,
             self._tokenizer,
             prompt=prompt,
-            max_tokens=config.MAX_TOKENS,
+            max_tokens=self._max_tokens,
             sampler=self._sampler,
-            verbose=False,
-        )
-        # No hidden thinking for the local model — its chain-of-thought is in `text`.
-        # Token counts are recomputed from the tokenizer (mlx-lm's generate() returns
-        # only text), so they are exact for input and a faithful re-encode for output.
-        # TokenizerWrapper delegates encode() dynamically via __getattr__, which the
-        # type checker can't follow — hence the ignore.
-        out_ids = self._tokenizer.encode(text)  # pyright: ignore[reportCallIssue]
+        ):
+            chunks.append(response.text)
+            last = response
+        # No hidden thinking for a local model — its chain-of-thought is in `text`.
+        # finish_reason "length" means the cap truncated the answer; for a model whose answer
+        # is one trailing line that is a parse failure rather than a bad move, so it has to
+        # be visible per position instead of inferred from the token totals.
         meta: dict[str, object] = {
-            "input_tokens": len(prompt),
-            "output_tokens": len(out_ids),
+            "input_tokens": last.prompt_tokens if last else len(prompt),
+            "output_tokens": last.generation_tokens if last else 0,
+            "finish_reason": last.finish_reason if last else None,
+            "truncated": bool(last and last.finish_reason == "length"),
         }
-        return {"text": text, "meta": meta}
+        return {"text": "".join(chunks), "meta": meta}
 
 
 class _ThinkingConfig(TypedDict):
@@ -113,14 +123,33 @@ class GeminiEngine:
 
     provider = "gemini"
 
-    def __init__(self, model_id: str) -> None:
+    def __init__(
+        self,
+        model_id: str,
+        thinking_budget: int | None = THINKING_CONFIG["thinking_budget"],
+        max_output_tokens: int | None = None,
+    ) -> None:
         self.model_id = model_id
         self._client = gemini_client()
+        # We always request the thought summary (include_thoughts); thinking_budget is only
+        # sent when set — None omits it for models (Gemma) that reject the field outright.
+        self._thinking_budget = thinking_budget
+        self._max_output_tokens = max_output_tokens
         self.gen_config: dict[str, object] = {
-            "max_tokens": None,
+            "max_tokens": max_output_tokens,
             "temp": config.TEMP,
             "top_p": config.TOP_P,
         }
+
+    def _thinking_config(self) -> "types.ThinkingConfig":
+        from google.genai import types
+
+        # thinking_budget=None omits the field entirely (Gemma rejects it); the thought
+        # summary is still requested via include_thoughts for every gemini model.
+        return types.ThinkingConfig(
+            include_thoughts=THINKING_CONFIG["include_thoughts"],
+            thinking_budget=self._thinking_budget,
+        )
 
     def generate(self, messages: list[dict]) -> Generation:
         from google.genai import types
@@ -132,8 +161,8 @@ class GeminiEngine:
             config=types.GenerateContentConfig(
                 temperature=config.TEMP,
                 top_p=config.TOP_P,
-                max_output_tokens=None,
-                thinking_config=types.ThinkingConfig(**THINKING_CONFIG),
+                max_output_tokens=self._max_output_tokens,
+                thinking_config=self._thinking_config(),
             ),
         )
         return {"text": _gemini_text(response), "meta": _gemini_meta(response)}
@@ -196,5 +225,11 @@ def load_engine(alias: str) -> Engine:
         )
     spec = config.MODELS[alias]
     if spec["provider"] == "mlx":
-        return MLXEngine(spec["model_id"])
-    return GeminiEngine(spec["model_id"])
+        return MLXEngine(
+            spec["model_id"], spec.get("max_output_tokens", config.MAX_TOKENS)
+        )
+    return GeminiEngine(
+        spec["model_id"],
+        spec.get("thinking_budget", THINKING_CONFIG["thinking_budget"]),
+        spec.get("max_output_tokens"),
+    )

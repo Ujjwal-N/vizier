@@ -46,15 +46,58 @@ is the standalone way to backfill or re-run it.
 
 Registered in `config.MODELS` (referenced by short alias on the CLI):
 
-| alias | provider | model id | notes |
-|---|---|---|---|
-| `gemma2b` | mlx (local) | `mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit` | free, runs on-device |
-| `gemma4b` | mlx (local) | `mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit` | free, runs on-device |
-| `gemini-flash` | gemini API | `gemini-3.5-flash` | reasoning model |
-| `gemini-pro` | gemini API | `gemini-3.1-pro-preview` | reasoning model |
+| alias | provider | model id | prompt style | notes |
+|---|---|---|---|---|
+| `gemma2b` | mlx (local) | `mlx-community/gemma-4-e2b-it-qat-OptiQ-4bit` | `xml` | free, runs on-device |
+| `gemma4b` | mlx (local) | `mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit` | `xml` | free, runs on-device |
+| `gemini-flash` | gemini API | `gemini-3.5-flash` | `xml` | reasoning model |
+| `gemini-pro` | gemini API | `gemini-3.1-pro-preview` | `xml` | reasoning model |
+| `gemini-flash-lite` | gemini API | `gemini-3.5-flash-lite` | `xml` | reasoning model; same generation as `gemini-flash`, so the pair differs only in tier |
+| `gemma-31b` | gemini API | `gemma-4-31b-it` | `xml` | rejects `thinking_budget`; capped at 16k total tokens |
+| `gemma-31b-c1` | gemini API | `gemma-4-31b-it` | `c1` | same model as `gemma-31b`, C1's prompt — isolates what the prompt alone buys |
+| `c1-4b` | mlx (local) | `UofTCSSLab/C1-4B` | `c1` | chess finetune, prompted in its own format |
+
+Two aliases may share a `model_id` and differ only in `prompt_style` (`gemma-31b` vs
+`gemma-31b-c1`) — that is the intended way to A/B a prompt, because the viewer keys
+generations by alias and keeps only the newest run per alias. A per-run style override would
+make the second run *replace* the first in the comparison view instead of sitting beside it.
 
 All are reasoning models: the `gemma*` models reason inline in their visible output; the
 gemini models reason in a hidden channel that the harness requests and records.
+
+### Prompt styles
+
+A model's `prompt_style` (`config.PromptStyle`) picks its prompt template *and* its answer
+parser together — the two are one choice. Omitted means `xml`.
+
+- **`xml`** — this harness's own format. Analysis, ideas, and two to four
+  `<move>`/`<justification>` pairs in SAN, from a FEN alone.
+- **`c1`** — [C1-4B](https://huggingface.co/UofTCSSLab/C1-4B)'s format, reproduced
+  byte-for-byte from the builder it was trained against ([CSSLab/C1](https://github.com/CSSLab/C1),
+  `code/utils.py`): FEN + piece list + **the enumerated legal moves** in, step-by-step
+  reasoning then one `FINAL_ANSWER: <uci>` line out. A finetune prompted in any other
+  format measures format transfer rather than chess, which is why the bytes are load-bearing:
+  do not reflow or reword `prompt._C1_TEMPLATE`.
+
+**Reading `c1` numbers against `xml` numbers.** The two prompts ask for different things, so
+some summary metrics aren't comparable across styles:
+
+- `avg_candidates_per_position` is exactly `1.0` for `c1` (one move is requested), so
+  `candidate_legal_pct`, `all_candidates_legal_pct` and the viewer's `legal_rate` all
+  collapse onto the same per-position bit, and `any_mistake_rate` collapses onto
+  `mistake_rate`. `ideas` is always empty and `position_analysis` holds the full
+  chain-of-thought rather than a distilled assessment.
+- Legality is heavily *aided* — the legal moves are in the prompt — so a `c1` legal rate is
+  not evidence of unaided move generation. It is not automatic, though: C1-4B still returns
+  moves absent from the list it was given (9/10 on `smoke`), so the metric is not degenerate,
+  just measuring something easier.
+- `played_move_matched_pct` gives a `c1` model one shot where an `xml` model gets two to
+  four, so its value is structurally lower. Use the viewer's first-move metrics
+  (`avg_cp_loss`, `mistake_rate`) for a fair comparison — `metrics.py` already computes
+  those from the top candidate only, so the one-move format costs nothing there.
+- `n_parse_fail` means a missing or truncated `FINAL_ANSWER` line, not malformed XML, and is
+  correlated with the token cap rather than with format-following ability.
+- `usage.input_tokens` is much higher per position (the piece list plus every legal move).
 
 ## CLI quick reference
 
@@ -138,8 +181,9 @@ continues. Writes `results.jsonl` + `summary.json` to a timestamped `data/runs/<
 - Args: `--dataset NAME` (required), `--model ALIAS` (default `gemma2b`),
   `--limit N`, `--seed N`, `--resume RUN_DIR`.
 - `--resume` continues a previous run dir, skipping positions already in its
-  `results.jsonl` (durable — survives across sessions/reboots; refuses a dataset/model
-  mismatch against the existing summary).
+  `results.jsonl` (durable — survives across sessions/reboots; refuses a
+  dataset/model/prompt-style mismatch against the existing summary, so one `results.jsonl`
+  can never mix two prompt formats).
 - Best for local runs and quick/interactive gemini smokes.
 
 ### `batch.py` — Gemini Batch API runner (async, ~50% cheaper)
@@ -180,7 +224,12 @@ clickable to filter the browse list.
 ### `config.py` — central configuration
 Loads `.env`, then defines everything the pipeline shares: `MODELS` (alias → provider +
 id) and `ModelSpec`, `DEFAULT_MODEL`, generation settings (`TEMP=0.0`, `TOP_P=1.0`,
-`MAX_TOKENS`), `REQUEST_TIMEOUT_MS`, sampling defaults (`PLY_MIN`, `SEED`), and all data
+`MAX_TOKENS` — the default generated-token cap, which a spec's `max_output_tokens`
+overrides per model), the prompt-style vocabulary (`PromptStyle`, `PROMPT_STYLES`,
+`DEFAULT_PROMPT_STYLE`, plus `style_of(spec)` and `as_prompt_style(value)` — the latter
+coerces a style tag persisted in `summary.json`/`pending.json`, resolving anything missing
+or unknown to `xml`, since every run predating prompt styles was `xml`),
+`REQUEST_TIMEOUT_MS`, sampling defaults (`PLY_MIN`, `SEED`), and all data
 paths (`GAMES_DIR`, `PUZZLE_DIR`, `POSITIONS_DIR`, `LC0_DIR`, `DATA_ROOT`,
 `REGISTRY_FILE`) plus the source dataset ids (`DATASET`, `PUZZLE_DATASET`).
 
@@ -210,17 +259,29 @@ position, provenance inlined for later filtering).
 - `read_positions(src_dir, limit)` — stream a materialized dataset back.
 - Types: `PositionRow` (the row schema, `ply` nullable for puzzles), `Filters`, `Sampling`.
 
-### `prompt.py` — the prompt template
-- `build_messages(fen)` — the single source of truth for the prompt; returns one
-  user-role message instructing the model to reason like a human and reply with the
-  fixed `<position_analysis>/<idea>/<move>/<justification>` XML. Every model + run + path
-  uses this identical prompt.
-- `template()` — the raw template (for the viewer's prompt preview).
+### `prompt.py` — the prompt templates
+- `build_messages(fen, style="xml")` — the single source of truth for the prompt; returns
+  one user-role message (neither style uses a system prompt). `xml` instructs the model to
+  reason like a human and reply with the fixed
+  `<position_analysis>/<idea>/<move>/<justification>` XML; `c1` reproduces C1-4B's own
+  prompt byte-for-byte (see [Prompt styles](#prompt-styles)). Every run and both paths
+  (sync + batch) go through here.
+- `template(style="xml")` — the raw template (for the viewer's prompt preview). `xml` has a
+  single `{fen}` slot a caller can fill itself; `c1` also has `{pieces}` and `{legal_moves}`,
+  which are derived from the FEN at build time, so it is a preview only.
 
-### `parse.py` — parse XML output + check legality
-- `parse_response(raw)` — lenient (BeautifulSoup) extraction of analysis, ideas, and
-  `(move, justification)` candidates; isolates the final answer from any preceding
-  chain-of-thought. Returns `ParseResult`.
+### `parse.py` — parse model output + check legality
+- `parse_response(raw, style="xml")` — dispatches to the parser for the model's answer
+  format; both return a `ParseResult`, so everything downstream is format-agnostic.
+  - `xml` — lenient (BeautifulSoup) extraction of analysis, ideas, and
+    `(move, justification)` candidates; isolates the final answer from any preceding
+    chain-of-thought by slicing from the **last** `<position_analysis>`.
+  - `c1` — the `FINAL_ANSWER: <uci>` regex from C1's own reward function, verbatim: the
+    **first** match wins, lowercased. The reasoning preceding the answer line becomes
+    `position_analysis`; `ideas` is empty and the single candidate carries no
+    justification, since the reasoning is not per-move. No answer line (usually a
+    generation truncated at the token cap) means `parse_ok: False` with the raw output kept
+    as the analysis so the row stays inspectable.
 - `check_legal(fen, move)` — `(is_legal, uci)` via python-chess, trying SAN then UCI;
   strips move-number prefixes (`8...Nf3` → `Nf3`) and `!`/`?` decorations first.
 - `annotate_candidates(fen, candidates)` — attach `legal` + `move_uci` to each.
@@ -229,19 +290,24 @@ position, provenance inlined for later filtering).
 ### `evaluate.py` — shared scoring
 Turns raw model output into scored result rows and aggregates them; used by **both**
 `run.py` and `batch.py` so all runs are scored identically.
-- `build_result(row, text, meta, prompt_text)` — parse one completion, score its moves,
-  and assemble the full result row (position + prompt + raw output + per-move legality +
-  match flags + usage `meta`). Candidate moves aren't graded here — Stockfish evals live in
-  the dataset's shared grade column (`engines.py`), which the runners populate after a run
-  and the viewer/metrics read back by uci.
+- `build_result(row, text, meta, prompt_text, style)` — parse one completion, score its
+  moves, and assemble the full result row (position + prompt + raw output + per-move legality
+  + match flags + usage `meta`). `style` selects the template and parser together. Candidate
+  moves aren't graded here — Stockfish evals live in the dataset's shared grade column
+  (`engines.py`), which the runners populate after a run and the viewer/metrics read back by
+  uci. The style is deliberately **not** stored per row: `summary.json` carries it once, which
+  keeps `results.jsonl` byte-stable across re-scores.
 - `summarize(...)` — roll rows up into the `summary.json` metrics (legal %, all-legal %,
-  match %, parse fails, token usage).
+  match %, parse fails, token usage) plus provenance, including `prompt_style`.
 - `aggregate_usage(results)` — sum the `*_tokens` fields across positions.
 
 ### `inference.py` — model engines
 The provider-agnostic inference layer. `load_engine(alias)` returns an `Engine` (an
 object with `.generate(messages) -> Generation`) for any registered model.
-- `MLXEngine` — local mlx-lm inference (lazy-imports `mlx_lm`).
+- `MLXEngine` — local mlx-lm inference (lazy-imports `mlx_lm`). Generates via
+  `stream_generate` so the run records exact token counts plus `finish_reason` and a
+  `truncated` flag; `generate()` discards all three. Honors the spec's `max_output_tokens`,
+  falling back to `config.MAX_TOKENS`.
 - `GeminiEngine` — sync Gemini API calls (lazy-imports `google.genai`).
 - `gemini_client()` — shared authenticated client (used by `GeminiEngine` **and**
   `batch.py`).
@@ -270,7 +336,9 @@ object with `.generate(messages) -> Generation`) for any registered model.
     `position_id`. **Git-ignored** (derived; regenerate with `engines.py`).
 - `data/runs/<ts>/` — model generations. Committed. Each holds:
   - `results.jsonl` — one self-contained row per position (see below).
-  - `summary.json` — run-level metrics + token usage.
+  - `summary.json` — run-level metrics + token usage, plus provenance (`model`, `model_id`,
+    `provider`, `prompt_style`, `generation`, `seed`). A run written before prompt styles
+    existed has no `prompt_style`; readers resolve that to `xml` via `config.as_prompt_style`.
   - `pending.json` — transient in-flight batch state (git-ignored; deleted on finalize).
 
 ### A `results.jsonl` row (self-contained)
@@ -280,7 +348,9 @@ reproduce and inspect a run with nothing else:
 `prompt` (verbatim), `model_raw`, `position_analysis`, `ideas`, `candidates`
 (each with `move`, `legal`, `move_uci`, `justification`), `n_candidates`,
 `n_legal_candidates`, `all_candidates_legal`, `played_move_matched`, `parse_ok`,
-and `meta` (token usage, thought summary, finish reason, provenance).
+and `meta` (token usage, thought summary, finish reason, provenance; mlx runs also carry
+`truncated`). The row's format is not tagged — the run's `summary.json` holds `prompt_style`
+for all of its rows.
 
 ## Tooling
 

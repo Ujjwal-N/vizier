@@ -255,6 +255,7 @@ def _consolidate(names: list[str], *, is_puzzles: bool) -> list[dict[str, object
                     continue
                 gens[alias] = {
                     "run": run_dir.name,
+                    "prompt_style": config.as_prompt_style(summary.get("prompt_style")),
                     "model_raw": res.get("model_raw", ""),
                     "candidates": res.get("candidates") or [],
                     "n_candidates": res.get("n_candidates", 0),
