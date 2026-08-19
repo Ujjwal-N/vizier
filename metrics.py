@@ -3,7 +3,7 @@
 Every move's Stockfish grade lives in the shared grade column `sf["moves"]`
 ({uci: {cp, mate}}, White POV); these helpers read it by uci. Three families:
 
-  - centipawn loss (moved verbatim from the old report.py): how much worse a move is
+  - centipawn loss: how much worse a move is
     than Stockfish's #1, from the side-to-move's perspective.
   - lichess win% + mistake flag: convert an eval to a win probability and flag a move
     as a mistake when it sheds enough win% vs Stockfish's best.
@@ -20,7 +20,13 @@ from collections.abc import Mapping, Sequence
 CAP_CP = 1000
 MATE_CP = 100_000  # mate scores as a large magnitude before clamping
 
-# lichess mistake threshold, on the normalized 0..1 win% drop (win_drop divides by 100).
+# The lichess ladder, on the normalized 0..1 win% drop (win_drop divides by 100): a move
+# shedding this much win chance is an inaccuracy, a mistake, a blunder. Only MISTAKE is read
+# by code (`candidate_is_mistake`, the bar for counting a candidate against a model).
+# INACCURACY is kept as the published ladder's other rung and as the reference `playout.py`
+# points at — its own bar for a playable second move, CHOICE_MARGIN, is in win-percentage
+# points and was arrived at independently.
+INACCURACY = 0.1
 MISTAKE = 0.2
 
 
@@ -115,7 +121,9 @@ def llm_first_uci(candidates: Sequence[Mapping[str, object]]) -> str | None:
 
 
 def engine_first_uci(block: Mapping[str, object]) -> str | None:
-    """A maia/lc0 block's top-policy move uci."""
+    """An engine block's first-ranked move uci.
+
+    Policy for maia/lc0, search order for the sf10/sf5/sf3 blocks the viewer also passes."""
     moves = block.get("moves") or []
     return str(moves[0]["uci"]) if moves else None  # type: ignore[index]
 

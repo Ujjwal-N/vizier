@@ -1,7 +1,8 @@
-"""Submit and retrieve Gemini Batch API jobs (50% cheaper, async up to 24h).
+"""Submit and retrieve Gemini Batch API jobs: half the price, async up to 24h.
 
-Batch is a fit for offline evals: identical model outputs to the sync path, half the
-price, at the cost of latency. Only the `gemini` provider supports it.
+A fit for offline evals, where latency is free. Only the `gemini` provider supports it, and
+only the `thinking_budget` dial — a spec setting `thinking_level` would batch with different
+thinking config than the sync path, which no spec does today.
 
 Usage:
   uv run batch.py submit --dataset 100 --model gemini-flash   # queue a job
@@ -113,17 +114,15 @@ def submit(args: argparse.Namespace) -> None:
     print(f"Finalize later with:  uv run batch.py fetch {run_dir}")
 
 
-def _get_job(client: "genai.Client", job_name: str, retries: int = 5) -> object:
-    """Poll a batch job, retrying transient network errors with backoff."""
-    for attempt in range(retries):
-        try:
-            return client.batches.get(name=job_name)
-        except Exception as e:  # noqa: BLE001 - transient network/API hiccup; retry
-            if attempt == retries - 1:
-                raise
-            print(f"  poll error ({type(e).__name__}); retrying in {2**attempt}s")
-            time.sleep(2**attempt)
-    raise RuntimeError("unreachable")
+def _get_job(client: "genai.Client", job_name: str) -> object:
+    """Poll a batch job.
+
+    This used to retry by hand, on a bare `except Exception` with `2**attempt` sleeps. The
+    client now carries `HttpRetryOptions`, which covers the same transient failures with jitter
+    and — unlike the bare catch — declines to retry a 400 or an auth error. Stacking the two
+    would have multiplied their attempts rather than adding them.
+    """
+    return client.batches.get(name=job_name)
 
 
 def _pending_dirs() -> list[Path]:

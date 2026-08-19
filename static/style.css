@@ -63,6 +63,7 @@ select {
   border-radius: 8px;
   padding: 14px 18px;
 }
+.panel.tall { max-height: min(820px, 78vh); }
 .panel h3 {
   font-size: 12px;
   text-transform: uppercase;
@@ -76,7 +77,7 @@ select {
 .panel ul { margin: 0; padding-left: 18px; }
 .psum { font-variant-numeric: tabular-nums; color: #cfcfcf; }
 
-.tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+.tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
 .tabs button { padding: 4px 12px; font-size: 13px; }
 .tabs button.active { background: #33301f; border-color: #4d4733; color: #ffd479; }
 .hint { color: #6f6f6f; }
@@ -286,3 +287,280 @@ table { border-collapse: collapse; width: 100%; }
 td { padding: 3px 10px; border-bottom: 1px solid #333; vertical-align: top; }
 td.k { color: #9a9a9a; white-space: nowrap; width: 1%; }
 td.v { font-family: ui-monospace, Menlo, monospace; word-break: break-all; }
+
+/* Quiet-line playout: the variation out of a position, one row per ply, with the two evals
+   whose agreement is the stopping rule. Clicking a row puts that ply on the board. */
+.playout-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.playout-bar .spacer { flex: 1 1 auto; }
+.playout-bar label { font-size: 12px; color: #9a9a9a; }
+.playout-bar input {
+  width: 52px;
+  font: inherit;
+  font-size: 12px;
+  background: #2e2e2e;
+  color: #e6e6e6;
+  border: 1px solid #555;
+  border-radius: 6px;
+  padding: 3px 6px;
+}
+.playout-error {
+  color: #cfcfcf;
+  background: #2b2b2b;
+  border-left: 3px solid #e0705f;
+  border-radius: 0 6px 6px 0;
+  padding: 8px 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 8px 0;
+}
+.playout-root {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: #9a9a9a;
+  background: #262626;
+  border: 1px solid #333;
+  border-left: 3px solid #e0a458;
+  border-radius: 0 6px 6px 0;
+  padding: 7px 10px;
+  margin-bottom: 10px;
+}
+.playout-root.quiet { border-left-color: #7fd18a; }
+.playout-root b { color: #e6e6e6; font-family: ui-monospace, Menlo, monospace; }
+.playout-root .rootpos { padding: 1px 8px; font-size: 11px; margin-right: 8px; }
+.playout-root .rootpos.at { background: #33301f; border-color: #4d4733; color: #ffd479; }
+
+.playout-head { font-size: 13px; margin-bottom: 4px; }
+
+table.playout { width: 100%; border-collapse: collapse; }
+table.playout th {
+  text-align: right;
+  padding: 0 8px 4px;
+  border-bottom: 1px solid #333;
+  font-size: 11px;
+  font-weight: 500;
+  color: #8a8a8a;
+  white-space: nowrap;
+}
+table.playout th:nth-child(-n + 3) { text-align: left; }
+table.playout td {
+  padding: 3px 8px;
+  text-align: right;
+  border-bottom: 1px solid #2e2e2e;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: #cfcfcf;
+}
+table.playout tbody tr { cursor: pointer; }
+table.playout tbody tr:hover td { background: #303030; }
+table.playout td.no { text-align: left; color: #6f6f6f; width: 1%; }
+table.playout td.mv { text-align: left; font-weight: 600; color: #e6e6e6; }
+table.playout td.by { text-align: left; font-family: inherit; font-size: 11px; color: #8a8a8a; }
+table.playout td.gap { color: #e0a458; }
+/* A quiet position; several can qualify before the ply floor lets the line stop. */
+table.playout tr.quiet td { background: #22301f; }
+table.playout tr.quiet td.gap { color: #7fd18a; font-weight: 600; }
+/* The one it actually stopped on. */
+table.playout tr.settled td { background: #2c4429; color: #e6e6e6; }
+table.playout tr.settled td.mv { color: #a8e6b0; }
+/* A check has no static eval at all — the cell is empty for a reason, so mark the row. */
+table.playout tr.check td { color: #9a9a9a; }
+table.playout tr.at td { box-shadow: inset 2px 0 0 #ffd479; }
+
+/* A fork: the move Stockfish preferred, and the line under it. Indented rather than put in
+   its own table, so the two continuations stay column-aligned and can be compared ply for
+   ply — which is the only reason to show both. */
+table.playout tr.branch td:first-child { padding-left: 20px; }
+table.playout tr.branch td.mv { color: #c9c9c9; font-weight: 500; }
+table.playout tr.fork td { background: #2b2a24; color: #cfcfcf; font-size: 12px; }
+table.playout tr.fork:hover td { background: #35342b; }
+/* Outranks `table.playout td { text-align: right }`, which is (0,1,2) to this rule's
+   (0,1,1) — without the table prefix the note's wrapped lines align right. */
+table.playout td.fork-note {
+  text-align: left;
+  font-family: inherit;
+  padding-left: 20px;
+}
+table.playout td.fork-note .cost { color: #e0a458; margin-left: 6px; font-family: ui-monospace, Menlo, monospace; }
+table.playout td.fork-note .hint { margin-left: 6px; }
+
+/* Quiet-line tab: pasted-position input, and whether a line came off disk or was just run. */
+.playout-bar.import-row { margin-bottom: 6px; }
+.fen-input {
+  flex: 1 1 260px;
+  min-width: 200px;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
+  color: #e6e6e6;
+  background: #1f1f1f;
+  border: 1px solid #444;
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+.fen-input:focus { outline: none; border-color: #4d6b8a; }
+.fen-input::placeholder { color: #6f6f6f; }
+/* A fork marker is a door into the branch, so it has to look clickable; the branch itself
+   is tinted for the whole time it is the line on screen. */
+table.playout tr.fork.openable td { color: #9ad0ff; }
+table.playout tr.fork.openable:hover td { background: #2b3a4a; }
+table.playout tr.fork .open-branch { color: #9ad0ff; }
+table.playout tr.branch td { border-left: 2px solid #4d6b8a; }
+table.playout tr.branch td.no { color: #7fa8d0; }
+
+/* Prompt playground: one editor above, one card per position below. The card is two
+   columns because the two things being compared are the prompt as sent and the answer to
+   it — reading either alone is what the page exists to avoid. */
+.pg { max-width: 1400px; }
+.pg-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.pg-bar .spacer { flex: 1 1 auto; }
+.pg-bar label { font-size: 12px; color: #9a9a9a; }
+.pg-bar select, .pg-bar input {
+  font: inherit;
+  font-size: 12px;
+  background: #2e2e2e;
+  color: #e6e6e6;
+  border: 1px solid #555;
+  border-radius: 6px;
+  padding: 3px 6px;
+}
+.pg-bar input { width: 52px; }
+.pg-results { margin-top: 16px; }
+/* How the position reads. Coloured by the calculation dial, because that is the one that
+   says which instrument the model was told to trust. */
+.pg-char { border: 1px solid #444; }
+.pg-char.calm { color: #7fd18a; border-color: #3c5a41; }
+.pg-char.mixed { color: #cfcfcf; }
+.pg-char.sharp { color: #e0a458; border-color: #5c4a30; }
+.pg-card {
+  border: 1px solid #3a3a3a;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  background: #262626;
+}
+.pg-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.pg-head .spacer { flex: 1 1 auto; }
+/* Board left, tabbed panel right. The board is a fixed track rather than a fraction: it is
+   square, so letting it flex would resize every card as the panel's content changed. */
+.pg-body {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 900px) { .pg-body { grid-template-columns: 1fr; } }
+.pg-board { width: 320px; }
+.pg-panel { min-width: 0; }
+.pg-pane { margin-top: 10px; }
+.pg-section { margin-bottom: 12px; }
+.pg-section p { margin: 0; font-size: 13px; line-height: 1.6; color: #d8d8d8; }
+.pg-move {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 18px;
+  font-weight: 600;
+  color: #7fd18a;
+}
+/* The line, one row per position, clickable onto this card's board. */
+.pg-line {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.pg-line td {
+  padding: 3px 8px;
+  border-bottom: 1px solid #333;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pg-line tr:hover td { background: #303030; }
+.pg-line tr.at td { background: #3a3f34; }
+.pg-line td.no { color: #8a8a8a; width: 1%; }
+.pg-line td.mv { font-weight: 600; }
+.pg-line td.by { color: #8a8a8a; }
+.pg-line td.ev { text-align: right; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.pg-line td.ev.note { color: #7fd18a; }
+.pg-line tr.branch td:first-child { padding-left: 22px; }
+.pg-line td.fork-note {
+  white-space: normal;
+  color: #e0a458;
+  font-size: 11.5px;
+  line-height: 1.5;
+  padding-left: 22px;
+}
+.pg-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #7d7d7d;
+  margin-bottom: 4px;
+}
+.tool-trace { margin-top: 14px; }
+.tool-call + .tool-call { margin-top: 10px; }
+.tool-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+.tool-head .mv { font-weight: 600; font-family: ui-monospace, Menlo, monospace; }
+.tool-ok { color: #7fc98a; font-size: 12px; }
+.pg-text {
+  margin: 0;
+  /* The prompt column is long and the answer column is not; capping both and letting them
+     scroll keeps a run of ten scannable instead of a page each. */
+  max-height: 420px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  background: #1f1f1f;
+  border: 1px solid #383838;
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+.pg-error {
+  color: #cfcfcf;
+  background: #2b2b2b;
+  border-left: 3px solid #e0705f;
+  border-radius: 0 6px 6px 0;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+.pg-text.pgn {
+  /* PGN wraps at 80 columns from the exporter; letting it wrap again on a narrow panel is
+     better than a horizontal scrollbar on three lines of moves. */
+  white-space: pre-wrap;
+  max-height: 200px;
+  color: #e6e6e6;
+}
+/* A button that reads as a link — sits beside the real ones in a header row. */
+button.linky {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-size: 12px;
+  color: #7fb2ff;
+  cursor: pointer;
+  text-transform: none;
+  letter-spacing: normal;
+}
+button.linky:hover { background: none; text-decoration: underline; }
+.pg-label a, .pg-label button.linky { margin-left: 10px; }
+.playout-head a, .playout-head button.linky { margin-left: 10px; font-size: 12px; }

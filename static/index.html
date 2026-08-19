@@ -14,16 +14,18 @@
   <header>
     <h1>position viewer</h1>
     <div class="toggle">
-      <button :class="{active: view === 'puzzles'}" @click="setView('puzzles')" x-text="`Puzzles (${counts.puzzles})`"></button>
-      <button :class="{active: view === 'positions'}" @click="setView('positions')" x-text="`Positions (${counts.positions})`"></button>
+      <button :class="{active: page === 'browse' && view === 'puzzles'}" @click="setPage('browse', 'puzzles')" x-text="`Puzzles (${counts.puzzles})`"></button>
+      <button :class="{active: page === 'browse' && view === 'positions'}" @click="setPage('browse', 'positions')" x-text="`Positions (${counts.positions})`"></button>
+      <button :class="{active: page === 'fen'}" @click="setPage('fen')">FEN</button>
+      <button :class="{active: page === 'playground'}" @click="setPage('playground')">Playground</button>
     </div>
-    <span class="posid" x-show="mode === 'browse' && row" x-text="currentId"></span>
-    <span class="rating-badge" x-show="mode === 'browse' && isPuzzles && puzzle" x-text="`★ ${puzzle?.rating}`" :title="`puzzle rating ${puzzle?.rating} (RD ${puzzle?.rating_deviation})`"></span>
-    <span class="counter" x-show="mode === 'browse'" x-text="`${total ? i + 1 : 0} / ${total}`"></span>
+    <span class="posid" x-show="page === 'browse' && mode === 'browse' && row" x-text="currentId"></span>
+    <span class="rating-badge" x-show="page === 'browse' && mode === 'browse' && isPuzzles && puzzle" x-text="`★ ${puzzle?.rating}`" :title="`puzzle rating ${puzzle?.rating} (RD ${puzzle?.rating_deviation})`"></span>
+    <span class="counter" x-show="page === 'browse' && mode === 'browse'" x-text="`${total ? i + 1 : 0} / ${total}`"></span>
   </header>
 
   <!-- ===================== METRICS ===================== -->
-  <div class="metrics" x-show="mode === 'table' && metrics">
+  <div class="metrics" x-show="page === 'browse' && mode === 'table' && metrics">
     <h3 x-text="`${isPuzzles ? 'Puzzle' : 'Position'} metrics · ${metrics?.n_positions} positions (first move only)`"></h3>
 
     <div class="charts">
@@ -162,7 +164,7 @@
   </div>
 
   <!-- ===================== BROWSE ===================== -->
-  <div x-show="mode === 'browse'">
+  <div x-show="page === 'browse' && mode === 'browse'">
     <div class="scopebar" x-show="scope">
       <button class="back" @click="backToMetrics()">← metrics</button>
       <span class="scope-desc">
@@ -181,16 +183,76 @@
     <div class="layout">
       <div class="board" x-ref="board"></div>
 
-      <div class="panel" x-show="row">
+      <!-- A playout is 10-20 rows; the default panel height would make it
+           almost entirely scroll. Every other tab is a short list and stays as it was. -->
+      <div class="panel" :class="{tall: panelTab === 'playout'}" x-show="row">
         <div class="tabs">
           <button :class="{active: panelTab === 'model'}" @click="selectTab('model')">Model</button>
+          <!-- Only where the prompt was composed per position (the +tool arm). A baseline
+               run's prompt is the one template with the FEN swapped in, and the Sources page
+               already shows it. -->
+          <button x-show="genPrompt" :class="{active: panelTab === 'prompt'}"
+                  @click="selectTab('prompt')">Prompt</button>
           <button :class="{active: panelTab === 'maia'}" @click="selectTab('maia')">Maia 2600</button>
           <button :class="{active: panelTab === 'lc0'}" @click="selectTab('lc0')">lc0</button>
           <button :class="{active: panelTab === 'sf10'}" @click="selectTab('sf10')">SF d10</button>
           <button :class="{active: panelTab === 'sf5'}" @click="selectTab('sf5')">SF d5</button>
           <button :class="{active: panelTab === 'sf3'}" @click="selectTab('sf3')">SF d3</button>
           <button :class="{active: panelTab === 'sf'}" @click="selectTab('sf')">Stockfish</button>
+          <button :class="{active: panelTab === 'playout'}" @click="selectTab('playout')">Playout</button>
         </div>
+
+        <!-- The reusable panel, stamped in from #playout-panel at the bottom of the file. -->
+        <div class="playout-host" x-show="panelTab === 'playout'"
+             x-init="$nextTick(() => mountPlayout($el))"></div>
+
+        <template x-if="panelTab === 'prompt'">
+          <div class="tab-pane">
+            <div class="psum">
+              The exact text <b x-text="browserModel"></b> was sent, stored with the run
+              rather than rebuilt from today's template.
+              <template x-if="genToolCalls.length">
+                <span> It then called <b x-text="genToolCalls.join(', ')"></b>.</span>
+              </template>
+              <template x-if="genIsTool && !genToolCalls.length">
+                <span class="bad"> It called nothing — neither the line nor a single check
+                  reached it.</span>
+              </template>
+            </div>
+            <!-- The line is deliberately absent from this text in the tool arm; it reached
+                 the model through the calls traced below. -->
+            <pre class="pg-text" x-text="genPrompt"></pre>
+
+            <template x-if="genToolTrace.length">
+              <div class="tool-trace">
+                <div class="pg-label">tool calls</div>
+                <!-- One row per call, in order, then a row for each required tool that was
+                     never called: a skipped engine tool is the finding and cannot be one if
+                     it is simply missing from the list, while a checking tool called six
+                     times is six rows because the arguments differ and that is the record. -->
+                <template x-for="t in genToolTrace" :key="t.key">
+                  <div class="tool-call">
+                    <div class="tool-head">
+                      <span class="mv" x-text="t.name + '(' + t.args + ')'"></span>
+                      <span x-show="t.called && !t.verdict" class="tool-ok">called</span>
+                      <span x-show="t.called && t.verdict" x-text="t.verdict"
+                            :class="['confirmed'].includes(t.verdict) ? 'tool-ok' : 'bad'"></span>
+                      <!-- Its own marker, not a verdict: the model gave a FEN that is not the
+                           position under analysis, and the tool answered for the real one
+                           anyway. Orthogonal to whether the claim held. -->
+                      <span x-show="t.drifted" class="bad">fen-mismatch</span>
+                      <span x-show="!t.called" class="bad">not called</span>
+                    </div>
+                    <pre class="pg-text pgn" x-show="t.called && t.response" x-text="t.response"></pre>
+                    <div class="hint" x-show="t.called && t.response === null">
+                      Returned value not recorded — this run predates the trace.
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </template>
+          </div>
+        </template>
 
         <template x-if="panelTab === 'maia'">
           <div class="tab-pane">
@@ -293,6 +355,7 @@
           </div>
         </template>
 
+
         <template x-if="panelTab === 'model'">
           <div class="tab-pane">
             <div class="psum" x-show="!browserModels.length">No model ran on this position.</div>
@@ -317,6 +380,14 @@
 
                 <template x-if="gen.position_analysis">
                   <div><h3>Analysis</h3><p x-text="gen.position_analysis"></p></div>
+                </template>
+                <!-- Parsed and stored since the first runs, rendered only now: the playout
+                     prompt dropped <idea> because nothing displayed it, which made that a
+                     self-fulfilling reason to keep it out of the schema. -->
+                <template x-if="gen.ideas?.length">
+                  <div><h3>Ideas</h3>
+                    <ul><template x-for="idea in gen.ideas"><li x-text="idea"></li></template></ul>
+                  </div>
                 </template>
 
                 <h3>Candidates <span class="hint">— with maia / lc0 / SF d10 / SF d5 / SF d3 agreement</span></h3>
@@ -413,6 +484,398 @@
       </tbody></table>
     </details>
   </div>
+
+  <!-- ===================== FEN =====================
+       Any position, not just one in a dataset. Same panel as the browse tab, so a pasted
+       position gets the identical line, evals and fork navigation. -->
+  <div x-show="page === 'fen'">
+    <div class="layout">
+      <div class="board" x-ref="fenBoard"></div>
+      <div class="panel tall">
+        <div class="playout-host" x-init="$nextTick(() => mountPlayout($el))"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== PLAYGROUND =====================
+       Draft the prompt that hands a model its playout instead of asking it to
+       calculate. One editor for the whole run; each card then shows the exact
+       text that position's request carried, so what is being reviewed is never a
+       reconstruction of the prompt. Nothing here is graded — that is the point. -->
+  <div x-show="page === 'playground'" class="pg">
+    <div class="pg-bar">
+      <label>source
+        <select x-model="pgSource">
+          <option value="dataset">dataset</option>
+          <option value="fen">pasted FEN</option>
+        </select>
+      </label>
+      <label x-show="pgSource === 'dataset'">dataset
+        <select x-model="pgDataset">
+          <template x-for="d in pgDatasets" :key="d"><option :value="d" x-text="d"></option></template>
+        </select>
+      </label>
+      <label>model
+        <select x-model="pgModel">
+          <template x-for="m in pgModels" :key="m"><option :value="m" x-text="m"></option></template>
+        </select>
+      </label>
+      <label>line via
+        <select x-model="pgMode">
+          <template x-for="m in pgModes" :key="m"><option :value="m" x-text="m"></option></template>
+        </select>
+      </label>
+      <label>thinking
+        <select x-model="pgThinking">
+          <template x-for="t in pgThinkingLevels" :key="t"><option :value="t" x-text="t"></option></template>
+        </select>
+      </label>
+      <label x-show="pgSource === 'dataset'">
+        <select x-model="pgPick">
+          <option value="first">first</option>
+          <option value="random">random</option>
+        </select>
+        <input type="number" min="1" max="50" step="1" x-model.number="pgLimit"> positions
+      </label>
+      <button @click="runPlayground()" :disabled="pgRunning || !pgCanRun">run</button>
+      <button x-show="pgRunning" @click="pgCancel = true">stop</button>
+      <span class="spacer"></span>
+      <span class="hint" x-text="pgStatus"></span>
+    </div>
+
+    <!-- One position, typed in. Same composed prompt and the same card as a dataset row —
+         the only difference is where the FEN came from. -->
+    <div class="pg-bar" x-show="pgSource === 'fen'">
+      <input class="fen-input" type="text" x-model="pgFen" spellcheck="false"
+             placeholder="paste a FEN to run the prompt on any position"
+             @keydown.enter="runPlayground()">
+    </div>
+
+    <div class="psum hint">
+      The prompt is composed per position from how that position reads — see each card's
+      <b>prompt</b> tab for the exact text it was sent. <b>tool</b> gives the model four calls:
+      <b>get_best_moves()</b> and <b>get_critical_line()</b> for the calculation it cannot do,
+      and <b>check_board()</b> / <b>check_motif()</b>, which settle a claim it makes about any
+      position it can reach from here — it states what it believes and they confirm or correct
+      it, never volunteering a fact. <b>off</b> is the harness's own prompt with no note, no
+      line and no tools — the baseline the tool arm has to beat. <b>thinking</b> caps how
+      far the model reasons before answering — <b>auto</b> is uncapped, and the lower levels
+      are the lever to pull when it reasons its way past what it checked. Every number is
+      computed fresh, so a paid call is never shaped by a stale eval. Nothing is graded here —
+      read the answers, and the calls that produced them.
+    </div>
+
+    <div class="pg-results">
+      <template x-for="r in pgResults" :key="r.key">
+        <div class="pg-card">
+          <div class="pg-head">
+            <b x-text="r.position_id"></b>
+            <!-- A pasted position has no dataset move to compare against, so it says so
+                 rather than printing "played null". -->
+            <span class="hint" x-text="`${r.side_to_move} to move` +
+                  (r.expected_san ? ` · ${isPuzzleRun ? 'solution' : 'played'} ${r.expected_san}` : '')"></span>
+            <a :href="'https://lichess.org/analysis/' + r.fen.replaceAll(' ', '_')" target="_blank">lichess</a>
+            <span class="spacer"></span>
+            <!-- How the position reads, which is what decided the note in its prompt. Shown
+                 in every mode so a run can be scanned without opening each card. -->
+            <span class="tag pg-char" x-show="!r.pending && r.character"
+                  :class="r.character?.calculation"
+                  x-text="pgCharLabel(r)"></span>
+            <!-- Which tools it actually called. An answer that never asked and one that
+                 revised after reading look alike and mean the opposite, so this is not
+                 something to leave to the prose. -->
+            <span class="tag" x-show="!r.pending && r.playout?.mode === 'tool'"
+                  :class="r.meta?.tool_calls?.length ? 'ok' : 'bad'"
+                  x-text="pgToolLabel(r)"></span>
+            <span class="hint" x-show="r.pending">running…</span>
+            <span class="hint" x-show="!r.pending && r.secs" x-text="pgCost(r)"></span>
+          </div>
+          <div class="pg-error" x-show="r.error" x-text="r.error"></div>
+          <div class="pg-body">
+            <!-- The board is the card's own. Clicking a ply in the playout tab walks it,
+                 so the line can be followed against the position it belongs to. -->
+            <div class="pg-board" x-init="$nextTick(() => mountPgBoard(r, $el))"></div>
+            <div class="pg-panel">
+              <div class="tabs">
+                <button :class="{active: r.tab === 'answer'}" @click="r.tab = 'answer'">response</button>
+                <button :class="{active: r.tab === 'prompt'}" @click="r.tab = 'prompt'">prompt</button>
+                <button :class="{active: r.tab === 'playout'}" @click="r.tab = 'playout'">playout</button>
+                <span class="spacer"></span>
+                <button x-show="r.at !== null && r.at !== undefined" @click="pgShowPly(r, null)">back to the position</button>
+              </div>
+              <div class="hint" x-show="r.pending">running…</div>
+
+              <template x-if="r.tab === 'answer' && !r.pending">
+                <div class="pg-pane">
+                  <!-- Whatever tags the prompt asked for, in the order they came back: the
+                       prompt is edited by hand, so a fixed set of headings would stop
+                       rendering the moment a tag is renamed. Anything unparseable falls
+                       through to the raw text rather than disappearing. -->
+                  <template x-for="(s, si) in (r.sections || [])" :key="si">
+                    <div class="pg-section">
+                      <div class="pg-label" x-text="s.tag.replaceAll('_', ' ')"></div>
+                      <div class="pg-move" x-show="s.tag === 'move'" x-text="s.body"></div>
+                      <p x-show="s.tag !== 'move'" x-text="s.body"></p>
+                    </div>
+                  </template>
+                  <pre class="pg-text" x-show="!r.sections?.length" x-text="r.text || '(empty)'"></pre>
+                  <details x-show="r.meta?.thought_summary">
+                    <summary>thinking</summary>
+                    <pre class="pg-text" x-text="r.meta?.thought_summary"></pre>
+                  </details>
+                </div>
+              </template>
+
+              <template x-if="r.tab === 'prompt' && !r.pending">
+                <div class="pg-pane">
+                  <pre class="pg-text" x-text="r.prompt_sent"></pre>
+                </div>
+              </template>
+
+              <template x-if="r.tab === 'playout' && !r.pending">
+                <div class="pg-pane">
+                  <div class="hint" x-show="r.playout?.mode === 'off'">
+                    The model was never given this line in this mode. It is here to read the
+                    answer against.
+                  </div>
+                  <div class="pg-label">best moves</div>
+                  <pre class="pg-text pgn" x-text="r.playout?.best_moves"></pre>
+                  <!-- Exactly the bytes the tool returned (or the bytes pasted into the
+                       prompt). The table below is the same line for the board; this is the
+                       one the model read. -->
+                  <div class="pg-label">
+                    pgn
+                    <a x-show="r.playout?.lichess_url" :href="r.playout?.lichess_url"
+                       target="_blank">open in lichess</a>
+                    <button class="linky" x-show="r.playout?.lichess_pgn"
+                            @click="copyPgn(r)" x-text="r.pgnCopied ? 'copied!' : 'copy pgn'"></button>
+                    <a x-show="r.playout?.second_lichess_url" :href="r.playout?.second_lichess_url"
+                       target="_blank" x-text="`${r.playout?.second_san} in lichess`"></a>
+                  </div>
+                  <pre class="pg-text pgn" x-text="r.playout?.pgn"></pre>
+                  <div class="pg-label" x-text="r.playout?.second_rows
+                        ? `step through the best move` : 'step through it'"></div>
+                  <table class="pg-line">
+                    <tbody>
+                      <template x-for="(p, pi) in (r.playout?.rows || [])" :key="pi">
+                        <tr :class="{at: r.at === pi, fork: p.kind === 'fork', branch: p.depth}"
+                            @click="pgShowPly(r, pi)">
+                          <template x-if="p.kind === 'fork'">
+                            <td colspan="4" class="fork-note" x-text="p.note"></td>
+                          </template>
+                          <template x-if="p.kind !== 'fork'"><td class="no" x-text="p.number"></td></template>
+                          <template x-if="p.kind !== 'fork'"><td class="mv" x-text="p.san"></td></template>
+                          <template x-if="p.kind !== 'fork'"><td class="by" x-text="p.by"></td></template>
+                          <template x-if="p.kind !== 'fork'">
+                            <td class="ev" x-text="p.eval" :title="p.note"
+                                :class="{note: p.note}"></td>
+                          </template>
+                        </tr>
+                      </template>
+                    </tbody>
+                  </table>
+                  <div class="hint" x-text="pgLineFoot(r)"></div>
+
+                  <!-- The alternative's own line, when the second move was playable enough
+                       to be offered. Same table, same board. -->
+                  <template x-if="r.playout?.second_rows">
+                    <div>
+                      <div class="pg-label" x-text="`step through ${r.playout.second_san}`"></div>
+                      <table class="pg-line">
+                        <tbody>
+                          <template x-for="(p, pi) in r.playout.second_rows" :key="pi">
+                            <tr :class="{at: r.at === `s${pi}`, fork: p.kind === 'fork', branch: p.depth}"
+                                @click="pgShowPly(r, pi, 'second')">
+                              <template x-if="p.kind === 'fork'">
+                                <td colspan="4" class="fork-note" x-text="p.note"></td>
+                              </template>
+                              <template x-if="p.kind !== 'fork'"><td class="no" x-text="p.number"></td></template>
+                              <template x-if="p.kind !== 'fork'"><td class="mv" x-text="p.san"></td></template>
+                              <template x-if="p.kind !== 'fork'"><td class="by" x-text="p.by"></td></template>
+                              <template x-if="p.kind !== 'fork'">
+                                <td class="ev" x-text="p.eval" :title="p.note" :class="{note: p.note}"></td>
+                              </template>
+                            </tr>
+                          </template>
+                        </tbody>
+                      </table>
+                    </div>
+                  </template>
+                </div>
+              </template>
+            </div>
+          </div>
+        </div>
+      </template>
+    </div>
+  </div>
+
+  <!-- ===================== PLAYOUT PANEL (reusable) =====================
+       Defined once and stamped into both hosts by mountPlayout(): the browse
+       panel's Playout tab and the FEN page. Alpine has no template include and
+       does not initialise x-html content, so the node is cloned into place and
+       Alpine's MutationObserver picks the directives up. State lives on the root
+       component — only one host is ever visible, so one instance is all it needs. -->
+  <template id="playout-panel">
+        <div class="tab-pane">
+          <div class="psum">
+            A position is settled when three things hold: |static − searched| ≤ the
+            threshold in win%, the side to move is not in check, and Stockfish's best move
+            is not a capture or a check. The last two matter because the win% curve
+            saturates — in a decided position both evals agree a side is winning while
+            saying nothing about <em>how</em>, which is the part a model gets wrong.
+          </div>
+          <!-- The paste box belongs to the FEN page; on the browse tab the position is the
+               row, so there is nothing to paste. -->
+          <div class="playout-bar import-row" x-show="page === 'fen'">
+            <input class="fen-input" type="text" x-model="importFen" spellcheck="false"
+                   placeholder="paste a FEN to play out any position"
+                   @keydown.enter="loadImport()">
+            <button @click="loadImport()" :disabled="!importFen.trim() || playoutLoading">load FEN</button>
+            <button x-show="importedFen" @click="copyPrompt()" x-text="copyLabel"></button>
+            <button x-show="importedFen" @click="copyFen()" x-text="copyFenLabel"></button>
+            <button x-show="importedFen" @click="clearImport()">clear</button>
+            <span class="playout-error" x-show="importError" x-text="importError"></span>
+          </div>
+          <div class="psum hint" x-show="page === 'fen' && !importedFen">
+            Paste a FEN above to play any position out — the same line, evals and forks a
+            dataset position gets.
+          </div>
+
+          <div class="playout-bar">
+            <button @click="runPlayout({fresh: true})" :disabled="playoutLoading">
+              <span x-text="playoutLoading ? 'playing…' : 'recompute'"></span>
+            </button>
+            <label>quiet ≤
+              <input type="number" min="0" max="50" step="1" x-model.number="playoutThreshold">%
+            </label>
+            <label>max
+              <input type="number" min="1" max="60" step="1" x-model.number="playoutMaxPlies"> plies
+            </label>
+            <span class="spacer"></span>
+            <span class="toggle">
+              <button :class="{active: playoutUnits === 'win'}" @click="playoutUnits = 'win'">win %</button>
+              <button :class="{active: playoutUnits === 'eval'}" @click="playoutUnits = 'eval'">eval</button>
+            </span>
+          </div>
+          <!-- Stepping lives up here rather than under the tables: the panel is capped at
+               460px and scrolls, so controls below a long line would sit off-screen. -->
+          <div class="playout-bar" x-show="playoutRows.length">
+            <button @click="stepPly(-1)">←</button>
+            <button @click="stepPly(1)">→</button>
+            <span class="hint" x-text="playoutAtLabel"></span>
+            <button x-show="activeFork" @click="backToMainLine()">← main line</button>
+            <button x-show="playoutAt" @click="playoutAt = null; syncBoard()">back to the position</button>
+          </div>
+          <div class="psum hint" x-show="playoutLoading">
+            Playing the position out — one depth-15 search per ply, plus the maia model on
+            first use, so a few seconds.
+          </div>
+          <div class="playout-error" x-show="playoutError" x-text="playoutError"></div>
+
+          <template x-if="playout">
+            <div>
+              <div class="playout-root" :class="{quiet: playout.root.gap !== null && playout.root.gap <= playout.threshold}">
+                <button class="rootpos" :class="{at: isAtPly('root')}" @click="showPly('root')">start</button>
+                static <b x-text="playoutUnits === 'win' ? fmtPct(playout.root.static_win) : fmtPawns(playout.root.static_eval)"></b>
+                · searched <b x-text="playoutUnits === 'win' ? fmtPct(playout.root.search_win) : fmtEval(playout.root.eval)"></b>
+                · gap <b x-text="fmtGap(playout.root.gap)"></b>
+                <span class="hint" x-show="playout.root.gap !== null && playout.root.gap <= playout.threshold">
+                  — already quiet; nothing to play out
+                </span>
+              </div>
+
+              <div class="playout-head">
+                <b x-text="`Stockfish d${playout.depth} (you) vs ${playout.model} ${playout.elo}`"></b>
+                <span class="hint" x-show="!activeFork"
+                      x-text="`· ${playout.n_plies} plies · ${stoppedLabel(playout)}` +
+                              (playout.n_branches ? ` · ${playout.n_branches} fork(s)` : ' · no fork')"></span>
+                <span class="hint" x-show="activeFork"
+                      x-text="`· following ${activeFork?.alt.by || 'best play'}'s ${activeFork?.alt.san} from ply ${activeFork?.ply} · ` +
+                              `${activeFork?.alt.n_plies} plies · ${stoppedLabel(activeFork?.alt)}`"></span>
+                <!-- Variations survive the trip: lichess's /analysis/pgn parses them, so a
+                     forked line opens with its branches intact. -->
+                <a x-show="playout.lichess_url" :href="playout.lichess_url" target="_blank">open in lichess</a>
+                <button class="linky" x-show="playout.lichess_pgn" @click="copyLinePgn()"
+                        x-text="linePgnLabel"></button>
+              </div>
+              <table class="playout" x-show="playoutRows.length">
+                <thead>
+                  <tr>
+                    <th>#</th><th>move</th><th>by</th>
+                    <th x-text="playoutUnits === 'win' ? 'static' : 'NNUE'"></th>
+                    <th x-text="playoutUnits === 'win' ? 'searched' : 'd15'"></th>
+                    <th>gap</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <template x-for="r in playoutRows" :key="r.id">
+                    <tr :class="{at: isAtPly(r.id), branch: r.branch, fork: r.kind === 'fork',
+                                 openable: r.kind === 'fork' && r.alt.branched,
+                                 quiet: r.kind === 'ply' && r.p.quiet, settled: r.settled,
+                                 check: r.kind === 'ply' && r.p.in_check}"
+                        @click="showPly(r.id)">
+                      <!-- A fork marker spans the numeric columns: it is a statement about a
+                           move not played, so it has no evals of its own to line up. Click it
+                           to follow that branch instead — the table then shows that line
+                           alone, and the arrows stay on it. -->
+                      <template x-if="r.kind === 'fork'">
+                        <td colspan="6" class="fork-note">
+                          <span x-text="`at ${r.n}: ${r.alt.by || 'best play'} preferred ${r.alt.san}`"></span>
+                          <span class="cost" x-text="`costs ${fmtPct(r.alt.cost)}`"></span>
+                          <span class="hint" x-show="!r.alt.branched" x-text="`— ${unbranchedLabel(r.alt)}`"></span>
+                          <span class="open-branch" x-show="r.alt.branched"
+                                x-text="`— follow it (${r.alt.n_plies} plies, ${stoppedLabel(r.alt)}) →`"></span>
+                        </td>
+                      </template>
+                      <!-- The alternative move itself, once its branch is open. -->
+                      <template x-if="r.kind === 'alt'">
+                        <td class="no" x-text="r.n"></td>
+                      </template>
+                      <template x-if="r.kind === 'alt'">
+                        <td class="mv" x-text="r.alt.san"></td>
+                      </template>
+                      <template x-if="r.kind === 'alt'">
+                        <td colspan="4" class="by" x-text="`${r.alt.by || 'best play'}'s choice instead — costs ${fmtPct(r.alt.cost)}`"></td>
+                      </template>
+                      <template x-if="r.kind === 'ply'">
+                        <td class="no" x-text="r.n"></td>
+                      </template>
+                      <template x-if="r.kind === 'ply'">
+                        <td class="mv" x-text="r.p.san"></td>
+                      </template>
+                      <template x-if="r.kind === 'ply'">
+                        <td class="by" x-text="agentLabel(r.p)"></td>
+                      </template>
+                      <template x-if="r.kind === 'ply'">
+                        <td x-text="staticCell(r.p)"
+                            :title="r.p.in_check ? 'the side to move is in check — Stockfish gives no static eval here' : ''"></td>
+                      </template>
+                      <template x-if="r.kind === 'ply'">
+                        <td x-text="searchCell(r.p)"></td>
+                      </template>
+                      <template x-if="r.kind === 'ply'">
+                        <td class="gap" x-text="fmtGap(r.p.gap)"></td>
+                      </template>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+
+              <div class="psum hint foot">
+                You play Stockfish; the opponent plays the human move. Where the two engines
+                chose differently the row reads <b>human</b>, and when the human choice costs
+                at least the fork threshold the line splits and Stockfish's reply is played
+                out beneath it — that split is the point, since the position a human reaches
+                and the one best play reaches are the two a model has to explain.
+                Click any row to put it on the board. Green marks where a line settled.
+                A row with no static eval gives check. Evals are White's perspective; the
+                gap is in percentage points, so it reads the same from either side.
+              </div>
+            </div>
+          </template>
+        </div>
+  </template>
 </main>
 </body>
 </html>

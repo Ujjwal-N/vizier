@@ -1,0 +1,123 @@
+{
+  "dataset": "smoke",
+  "n_positions": 10,
+  "n_parse_fail": 0,
+  "total_candidate_moves": 18,
+  "legal_candidate_moves": 18,
+  "candidate_legal_pct": 100.0,
+  "positions_all_candidates_legal": 10,
+  "all_candidates_legal_pct": 100.0,
+  "positions_played_move_matched": 7,
+  "played_move_matched_pct": 70.0,
+  "avg_candidates_per_position": 1.8,
+  "model": "gemini-flash",
+  "model_id": "gemini-3.5-flash",
+  "provider": "gemini",
+  "prompt_style": "xml",
+  "generation": {
+    "max_tokens": null,
+    "temp": 0.0,
+    "top_p": 1.0
+  },
+  "usage": {
+    "input_tokens": 416132,
+    "thinking_tokens": 39001,
+    "output_tokens": 12880,
+    "cached_tokens": 77633,
+    "total_tokens": 468013,
+    "generated_tokens": 51881
+  },
+  "seed": 0,
+  "tools": {
+    "calls_by_tool": {
+      "check_board": 38,
+      "check_motif": 22,
+      "get_best_moves": 10,
+      "get_critical_line": 10
+    },
+    "calls_per_position": {
+      "mean": 8,
+      "median": 7.5,
+      "max": 13
+    },
+    "checks_per_position": {
+      "mean": 6,
+      "median": 5.5,
+      "max": 11
+    },
+    "checks": {
+      "confirmed": 40,
+      "refuted": 17,
+      "error": 1
+    },
+    "claims": {
+      "right": 603,
+      "wrong": 24,
+      "unreadable": 2
+    },
+    "claims_right_pct": 96.2,
+    "claims_by_horizon": {
+      "root": {
+        "right": 160,
+        "wrong": 8,
+        "unreadable": 0,
+        "right_pct": 95.2
+      },
+      "future": {
+        "right": 443,
+        "wrong": 16,
+        "unreadable": 2,
+        "right_pct": 96.5
+      }
+    },
+    "future_plies": {
+      "mean": 5.91,
+      "median": 5,
+      "max": 11
+    },
+    "health": {
+      "calls_band": [
+        5,
+        20
+      ],
+      "positions_below_calls_band": 0,
+      "positions_above_calls_band": 0,
+      "token_band": 8000,
+      "positions_over_tokens": 1,
+      "max_generated_tokens": 9266,
+      "positions_budget_capped": 0,
+      "checks_clean_pct": 98.3
+    },
+    "checks_on_line": 25,
+    "checks_off_line": 35,
+    "checks_refused": 2,
+    "interface_faults": {
+      "unreadable_claim": 1
+    },
+    "interface_faults_total": 1,
+    "chess_faults": {},
+    "chess_faults_total": 0,
+    "motifs_named": 13,
+    "motifs_unchecked": 1,
+    "motifs_unchecked_by_kind": {
+      "pin": 1
+    },
+    "positions_with_unchecked_motif": 1,
+    "positions_verified": 10,
+    "positions_unverified": 0,
+    "positions_refuted": 7,
+    "positions_tool_error": 1,
+    "positions_fen_mismatch": 1,
+    "positions_capped": 1,
+    "positions_forced_answer": 1,
+    "positions_lost": 0
+  },
+  "playout_mode": "tool",
+  "workers": 12,
+  "thinking": "8000",
+  "max_tokens_per_position": 16000,
+  "sdk_retries": {
+    "total": 0,
+    "timeouts": 0
+  }
+}

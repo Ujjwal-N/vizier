@@ -1,0 +1,2721 @@
+[
+ {
+  "run": "20260814_164150_puzzles-hard10",
+  "id": "000h0",
+  "fen": "5rk1/p5p1/3bRr1p/1Pp4q/3p4/1P1Q1N2/P4PPP/4R1K1 b - - 0 22",
+  "line": "22... Rxf3 23. gxf3 Qxh2+ 24. Kf1 Qh3+ 25. Ke2 Qxe6+ 26. Kd1 *\n\nFinal position: 5rk1/p5p1/3bq2p/1Pp5/3p4/1P1Q1P2/P4P2/3KR3 b - - 1 26 — evaluation -4.70",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_motif",
+    "args": {
+     "fen": "5rk1/p5p1/3bRr1p/1Pp4q/3p4/1P1Q1N2/P4PPP/4R1K1 b - - 0 22",
+     "motif": "hanging",
+     "squares": "d6"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_motif",
+    "args": {
+     "fen": "5rk1/p5p1/3bRr1p/1Pp4q/3p4/1P1Q1N2/P4PPP/4R1K1 b - - 0 22",
+     "squares": "e1>e6",
+     "motif": "battery"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_motif",
+    "args": {
+     "motif": "battery",
+     "squares": "f8>f6",
+     "fen": "5rk1/p5p1/3bRr1p/1Pp4q/3p4/1P1Q1N2/P4PPP/4R1K1 b - - 0 22"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_motif",
+    "args": {
+     "fen": "5rk1/p5p1/3bRr1p/1Pp4q/3p4/1P1Q1N2/P4PPP/4R1K1 b - - 0 22",
+     "squares": "e6",
+     "motif": "hanging",
+     "moves": "Rxf3 gxf3 Qxh2+ Kf1 Qh3+"
+    }
+   },
+   {
+    "index": 6,
+    "name": "check_board",
+    "args": {
+     "fen": "5rk1/p5p1/3bRr1p/1Pp4q/3p4/1P1Q1N2/P4PPP/4R1K1 b - - 0 22",
+     "moves": "Rxf3 gxf3 Qxh2+ Kf1 Qh3+ Ke2 Qxe6+ Kd1",
+     "claims": "White: Qd3, Re1, Ke1, Pa2, Pb3, Pb5, Pf2, Pf3; Black: Qe6, Rf8, Bd6, Pa7, Pc5, Pd4, Pg7, Ph6"
+    }
+   },
+   {
+    "index": 7,
+    "name": "check_board",
+    "args": {
+     "fen": "5rk1/p5p1/3bRr1p/1Pp4q/3p4/1P1Q1N2/P4PPP/4R1K1 b - - 0 22",
+     "moves": "Rxf3 gxf3 Qxh2+ Kf1 Qh3+ Ke2 Qxe6+ Kd1",
+     "claims": "White: Qd3, Re1, Kd1, Pa2, Pb3, Pb5, Pf2, Pf3; Black: Qe6, Rf8, Bd6, Pa7, Pc5, Pd4, Pg7, Ph6"
+    }
+   },
+   {
+    "index": 8,
+    "name": "check_motif",
+    "args": {
+     "moves": "Rxf3 gxf3 Qxh2+ Kf1 Qh3+ Ke2",
+     "squares": "e6",
+     "fen": "5rk1/p5p1/3bRr1p/1Pp4q/3p4/1P1Q1N2/P4PPP/4R1K1 b - - 0 22",
+     "motif": "hanging"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_164150_puzzles-hard10",
+  "id": "000jr",
+  "fen": "6k1/1p4pp/p5n1/5Q2/3BpP2/1P2PP1K/P1q4P/7r w - - 2 34",
+  "line": "34. Qd5+ Kf8 35. Bc5+ Ke8 36. Qe6+ Kd8 37. Bb6+ Qc7 38. Qd6+ Ke8 *\n\nPosition where the line was cut off, still sharp: 4k3/1pq3pp/pB1Q2n1/8/4pP2/1P2PP1K/P6P/7r w - - 12 39 — evaluation +6.89",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_motif",
+    "args": {
+     "squares": "b6>c7>e8",
+     "moves": "Qd5+ Kf8 Bc5+ Ke8 Qe6+ Kd8 Bb6+ Qc7 Qd6+ Ke8",
+     "motif": "pin",
+     "fen": "6k1/1p4pp/p5n1/5Q2/3BpP2/1P2PP1K/P1q4P/7r w - - 2 34"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_board",
+    "args": {
+     "moves": "Qd5+ Kf8 Bc5+ Ke8 Qe6+ Kd8 Bb6+ Qc7 Qd6+ Ke8",
+     "claims": "White: Qd6, Bb6; Black: Ke8, Qc7, Rh1, Pg6",
+     "fen": "6k1/1p4pp/p5n1/5Q2/3BpP2/1P2PP1K/P1q4P/7r w - - 2 34"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_motif",
+    "args": {
+     "moves": "Qd5+ Kf8 Bc5+ Ke8 Qe6+ Kd8 Bb6+ Qc7",
+     "fen": "6k1/1p4pp/p5n1/5Q2/3BpP2/1P2PP1K/P1q4P/7r w - - 2 34",
+     "motif": "pin",
+     "squares": "b6>c7>d8"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_164150_puzzles-hard10",
+  "id": "000qP",
+  "fen": "8/7R/8/5p2/4bk1P/8/2r5/5KR1 b - - 8 51",
+  "line": "51... Kf3 52. Ke1 Rc1+ 53. Kd2 Rxg1 *\n\nFinal position: 8/7R/8/5p2/4b2P/5k2/3K4/6r1 w - - 0 54 — evaluation -4.39",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Kf1, Rg1, Ph5; Black: Kf3, Rc1, Be4; checkmate",
+     "fen": "8/7R/8/5p2/4bk1P/8/2r5/5KR1 b - - 8 51",
+     "moves": "Kf3 h5 Rc1#"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_motif",
+    "args": {
+     "squares": "c1>e1>g1",
+     "motif": "skewer",
+     "fen": "8/7R/8/5p2/4bk1P/8/2r5/5KR1 b - - 8 51",
+     "moves": "Kf3 Ke1 Rc1+"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_164150_puzzles-hard10",
+  "id": "001Oo",
+  "fen": "6k1/4p1bp/6p1/1p1pP3/qPpPp3/2P1P3/Q2B1KPP/8 w - - 3 24",
+  "line": "24. Qxa4 bxa4 25. b5 a3 26. Bc1 a2 27. Bb2 e6 28. b6 Bf8 *\n\nPosition where the line was cut off, still sharp: 5bk1/7p/1P2p1p1/3pP3/2pPp3/2P1P3/pB3KPP/8 w - - 1 29 — evaluation +6.38",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Bb2, Pb6, Pe5, Pc3, Pe3, Pg2, Ph2, Kf2; Black: Bf8, Pa2, Pe6, Pg6, Ph7, Kg8, Pd5, Pc4, Pe4",
+     "moves": "Qxa4 bxa4 b5 a3 Bc1 a2 Bb2 e6 b6 Bf8",
+     "fen": "6k1/4p1bp/6p1/1p1pP3/qPpPp3/2P1P3/Q2B1KPP/8 w - - 3 24"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_board",
+    "args": {
+     "moves": "Qxa4 bxa4 b5 a3 Bc1 a2 Bb2 e6 b6 Bf8 b7 Bd6",
+     "claims": "White: Pb7; Black: Bd6",
+     "fen": "6k1/4p1bp/6p1/1p1pP3/qPpPp3/2P1P3/Q2B1KPP/8 w - - 3 24"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_board",
+    "args": {
+     "moves": "Qxa4 bxa4 b5 a3 Bc1 a2 Bb2 e6 b6 Bf8 b7 Bd6 exd6 Kf7",
+     "fen": "6k1/4p1bp/6p1/1p1pP3/qPpPp3/2P1P3/Q2B1KPP/8 w - - 3 24",
+     "claims": "White: Pd6, Pb7; Black: Kf7"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_motif",
+    "args": {
+     "motif": "hanging",
+     "fen": "6k1/4p1bp/6p1/1p1pP3/qPpPp3/2P1P3/Q2B1KPP/8 w - - 3 24",
+     "squares": "a4"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_164150_puzzles-hard10",
+  "id": "001aK",
+  "fen": "6k1/5p2/4p3/P1B5/2P4P/4Pnp1/Rb2r3/5K2 w - - 0 34",
+  "line": "34. Kxe2 g2 35. e4 Bd4 ( 35... Ne5 36. Rxb2 Nxc4 37. Ra2 f5 38. exf5 Nxa5 ) (\n35... g1=Q 36. Bxg1 Nxg1+ 37. Kd3 Bg7 ) 36. Kxf3 Bxc5 ( 36... g1=Q 37. Rg2+\nQxg2+ 38. Kxg2 Bxc5 ) 37. Rxg2+ Kf8 *\n\nFinal position: 5k2/5p2/4p3/P1b5/2P1P2P/5K2/6R1/8 w - - 1 38 — evaluation +6.33\nPosition where the line was cut off, still sharp of the Ne5 line: 6k1/8/4p3/n1B2P2/7P/8/R3K1p1/8 w - - 0 39 — evaluation +6.27\nFinal position of the g1=Q line: 6k1/5pb1/4p3/P7/2P1P2P/3K4/R7/6n1 w - - 2 38 — evaluation +5.18\nPosition where the line was cut off, still sharp of the g1=Q line: 6k1/5p2/4p3/P1b5/2P1P2P/8/6K1/8 w - - 0 39 — evaluation +0.00",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_board",
+    "args": {
+     "moves": "",
+     "claims": "White: Kf1, Ra2, Bc5, Pa5, Pc4, Ph4, Pe3; Black: Kg8, Re2, Bb2, Nf3, Pf7, Pe6, Pg3",
+     "fen": "6k1/5p2/4p3/P1B5/2P4P/4Pnp1/Rb2r3/5K2 w - - 0 34"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_motif",
+    "args": {
+     "squares": "e2",
+     "motif": "hanging",
+     "fen": "6k1/5p2/4p3/P1B5/2P4P/4Pnp1/Rb2r3/5K2 w - - 0 34"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Ke2, Ra2, Bc5, Pa5, Pc4, Ph4, Pe4; Black: Kg8, Bb2, Nf3, Pg2, Pf7, Pe6, Bd4",
+     "fen": "6k1/5p2/4p3/P1B5/2P4P/4Pnp1/Rb2r3/5K2 w - - 0 34",
+     "moves": "Kxe2 g2 e4 Bd4"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Ke2, Ra2, Bc5, Pa5, Pc4, Ph4, Pe4; Black: Kg8, Nf3, Pg2, Pf7, Pe6, Bd4",
+     "fen": "6k1/5p2/4p3/P1B5/2P4P/4Pnp1/Rb2r3/5K2 w - - 0 34",
+     "moves": "Kxe2 g2 e4 Bd4"
+    }
+   },
+   {
+    "index": 6,
+    "name": "check_motif",
+    "args": {
+     "fen": "6k1/5p2/4p3/P1B5/2P4P/4Pnp1/Rb2r3/5K2 w - - 0 34",
+     "motif": "hanging",
+     "moves": "Kxe2 g2 e4 Bd4",
+     "squares": "f3"
+    }
+   },
+   {
+    "index": 7,
+    "name": "check_board",
+    "args": {
+     "moves": "Kxe2 g2 e4 Ne5",
+     "fen": "6k1/5p2/4p3/P1B5/2P4P/4Pnp1/Rb2r3/5K2 w - - 0 34",
+     "claims": "White: Ke2, Ra2, Bc5, Pa5, Pc4, Ph4, Pe4; Black: Kg8, Bb2, Ne5, Pg2, Pf7, Pe6"
+    }
+   },
+   {
+    "index": 8,
+    "name": "check_motif",
+    "args": {
+     "motif": "hanging",
+     "moves": "Kxe2 g2 e4 Ne5",
+     "squares": "b2",
+     "fen": "6k1/5p2/4p3/P1B5/2P4P/4Pnp1/Rb2r3/5K2 w - - 0 34"
+    }
+   },
+   {
+    "index": 9,
+    "name": "check_board",
+    "args": {
+     "moves": "Kxe2 g2 e4 Ne5 Rxb2 Nxc4 Ra2",
+     "fen": "6k1/5p2/4p3/P1B5/2P4P/4Pnp1/Rb2r3/5K2 w - - 0 34",
+     "claims": "White: Ke2, Ra2, Bc5, Pa5, Pc4, Ph4, Pe4; Black: Kg8, Nc4, Pg2, Pf7, Pe6"
+    }
+   },
+   {
+    "index": 10,
+    "name": "check_board",
+    "args": {
+     "fen": "6k1/5p2/4p3/P1B5/2P4P/4Pnp1/Rb2r3/5K2 w - - 0 34",
+     "claims": "White: Kf3, Ra2, Bc5, Pa5, Pc4, Ph4, Pe4; Black: Kg8, Bd4, Pg2, Pf7, Pe6",
+     "moves": "Kxe2 g2 e4 Bd4 Kxf3"
+    }
+   },
+   {
+    "index": 11,
+    "name": "check_board",
+    "args": {
+     "fen": "6k1/5p2/4p3/P1B5/2P4P/4Pnp1/Rb2r3/5K2 w - - 0 34",
+     "claims": "White: Kf3, Rg2, Pa5, Pc4, Ph4, Pe4, check; Black: Kg8, Bc5, Pf7, Pe6",
+     "moves": "Kxe2 g2 e4 Bd4 Kxf3 Bxc5 Rxg2+"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_164150_puzzles-hard10",
+  "id": "001u3",
+  "fen": "2r3k1/p4pp1/Qq2p2p/b1Np4/2nP1P2/4P1P1/5K1P/2B1N3 w - - 4 34",
+  "line": "34. Qxc8+ Kh7 35. Qb7 Bxe1+ 36. Kxe1 Qa5+ 37. Kd1 Qa2 38. Qxf7 Qf2 *\n\nPosition where the line was cut off, still sharp: 8/p4Qpk/4p2p/2Np4/2nP1P2/4P1P1/5q1P/2BK4 w - - 1 39 — evaluation +2.47",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_motif",
+    "args": {
+     "fen": "2r3k1/p4pp1/Qq2p2p/b1Np4/2nP1P2/4P1P1/5K1P/2B1N3 w - - 4 34",
+     "motif": "hanging",
+     "squares": "c8"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_board",
+    "args": {
+     "fen": "2r3k1/p4pp1/Qq2p2p/b1Np4/2nP1P2/4P1P1/5K1P/2B1N3 w - - 4 34",
+     "moves": "Qxc8+ Kh7 Qb7 Bxe1+ Kxe1",
+     "claims": "White: Qb7, Nc5, Bc1, Ke1, Pd4, Pe3, Pf4, Pg3, Ph2; Black: Qb6, Be1, Nc4, Kh7, Pa7, Pd5, Pe6, Pf7, Pg7, Ph6"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_board",
+    "args": {
+     "fen": "2r3k1/p4pp1/Qq2p2p/b1Np4/2nP1P2/4P1P1/5K1P/2B1N3 w - - 4 34",
+     "moves": "Qxc8+ Kh7 Qb7 Bxe1+ Kxe1",
+     "claims": "White: Qb7, Nc5, Bc1, Ke1, Pd4, Pe3, Pf4, Pg3, Ph2; Black: Qb6, Nc4, Kh7, Pa7, Pd5, Pe6, Pf7, Pg7, Ph6"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_board",
+    "args": {
+     "fen": "2r3k1/p4pp1/Qq2p2p/b1Np4/2nP1P2/4P1P1/5K1P/2B1N3 w - - 4 34",
+     "moves": "Qxc8+ Kh7 Qb7 Bxe1+ Kxe1 Qa5+ Kd1 Qa2 Qxf7 Qf2",
+     "claims": "White: Qf7, Nc5, Bc1, Kd1, Pd4, Pe3, Pf4, Pg3, Ph2; Black: Qf2, Nc4, Kh7, Pa7, Pd5, Pe6, Pg7, Ph6"
+    }
+   },
+   {
+    "index": 6,
+    "name": "check_motif",
+    "args": {
+     "squares": "e6",
+     "motif": "hanging",
+     "moves": "Qxc8+ Kh7 Qb7 Bxe1+ Kxe1 Qa5+ Kd1 Qa2 Qxf7 Qf2",
+     "fen": "2r3k1/p4pp1/Qq2p2p/b1Np4/2nP1P2/4P1P1/5K1P/2B1N3 w - - 4 34"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_164150_puzzles-hard10",
+  "id": "002e5",
+  "fen": "r2q2k1/pp1n2bp/3P2b1/6N1/6Q1/P3P3/6P1/4K2R w K - 2 22",
+  "line": "22. Qc4+ Kh8 23. Rxh7+ Bxh7 24. Nf7+ Kg8 25. Nxd8+ Kh8 26. Nf7+ Kg8 *\n\nPosition where the line was cut off, still sharp: r5k1/pp1n1Nbb/3P4/8/2Q5/P3P3/6P1/4K3 w - - 3 27 — evaluation +4.73",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_motif",
+    "args": {
+     "fen": "r2q2k1/pp1n2bp/3P2b1/6N1/6Q1/P3P3/6P1/4K2R w K - 2 22",
+     "motif": "fork",
+     "squares": "f7>g8-d8",
+     "moves": "Qc4+ Kh8 Rxh7+ Bxh7 Nf7+ Kg8"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Nf7, Qc4; Black: Kg8, Qd8",
+     "moves": "Qc4+ Kh8 Rxh7+ Bxh7",
+     "fen": "r2q2k1/pp1n2bp/3P2b1/6N1/6Q1/P3P3/6P1/4K2R w K - 2 22"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Ng5, Qc4; Black: Kh8, Bxh7, Qd8",
+     "fen": "r2q2k1/pp1n2bp/3P2b1/6N1/6Q1/P3P3/6P1/4K2R w K - 2 22",
+     "moves": "Qc4+ Kh8 Rxh7+ Bxh7"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_board",
+    "args": {
+     "moves": "Qc4+ Kh8 Rxh7+ Bxh7",
+     "fen": "r2q2k1/pp1n2bp/3P2b1/6N1/6Q1/P3P3/6P1/4K2R w K - 2 22",
+     "claims": "White: Ng5, Qc4; Black: Kh8, Bh7, Qd8"
+    }
+   },
+   {
+    "index": 6,
+    "name": "check_board",
+    "args": {
+     "moves": "Qc4+ Kh8 Rxh7+ Bxh7 Nf7+",
+     "claims": "White: Nf7, Qc4; Black: Kg8, Qd8; check",
+     "fen": "r2q2k1/pp1n2bp/3P2b1/6N1/6Q1/P3P3/6P1/4K2R w K - 2 22"
+    }
+   },
+   {
+    "index": 7,
+    "name": "check_motif",
+    "args": {
+     "motif": "fork",
+     "moves": "Qc4+ Kh8 Rxh7+ Bxh7",
+     "fen": "r2q2k1/pp1n2bp/3P2b1/6N1/6Q1/P3P3/6P1/4K2R w K - 2 22",
+     "squares": "f7>h8-d8"
+    }
+   },
+   {
+    "index": 8,
+    "name": "check_motif",
+    "args": {
+     "motif": "fork",
+     "moves": "Qc4+ Kh8 Rxh7+ Bxh7 Nf7+",
+     "fen": "r2q2k1/pp1n2bp/3P2b1/6N1/6Q1/P3P3/6P1/4K2R w K - 2 22",
+     "squares": "f7>h8-d8"
+    }
+   },
+   {
+    "index": 9,
+    "name": "check_board",
+    "args": {
+     "moves": "Qc4+ Kh8 Rxh7+ Bxh7 Nf7+ Kg8 Nxd8+ Kh8",
+     "fen": "r2q2k1/pp1n2bp/3P2b1/6N1/6Q1/P3P3/6P1/4K2R w K - 2 22",
+     "claims": "White: Nd8, Qc4; Black: Kh8, Bh7, Ra8, Nd7, pp1n2bp/3P4/8/2Q5/P3P3/6P1/4K3"
+    }
+   },
+   {
+    "index": 10,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Nd8, Qc4; Black: Kh8, Bh7, Ra8, Nd7, Bg7, Pa7, Pb7, Pc7? No, Black pawns on a7, b7, h7, d7? No, let's just check the main pieces.",
+     "moves": "Qc4+ Kh8 Rxh7+ Bxh7 Nf7+ Kg8 Nxd8+ Kh8",
+     "fen": "r2q2k1/pp1n2bp/3P2b1/6N1/6Q1/P3P3/6P1/4K2R w K - 2 22"
+    }
+   },
+   {
+    "index": 11,
+    "name": "check_board",
+    "args": {
+     "fen": "r2q2k1/pp1n2bp/3P2b1/6N1/6Q1/P3P3/6P1/4K2R w K - 2 22",
+     "claims": "White: Nd8, Qc4; Black: Kh8, Bh7, Ra8, Nd7, Bg7",
+     "moves": "Qc4+ Kh8 Rxh7+ Bxh7 Nf7+ Kg8 Nxd8+ Kh8"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_164150_puzzles-hard10",
+  "id": "002e8",
+  "fen": "3rnrk1/1b3pp1/4pb2/p3q3/1p1N4/3B2R1/PPPQN2P/1K4R1 w - - 2 24",
+  "line": "24. Qh6 Be4 25. Rh3 g6 26. Qh7# *\n\nFinal position: 3rnrk1/5p1Q/4pbp1/p3q3/1p1Nb3/3B3R/PPP1N2P/1K4R1 b - - 1 26 — evaluation checkmate",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_motif",
+    "args": {
+     "moves": "Qh6",
+     "motif": "pin",
+     "squares": "g3>g7>g8",
+     "fen": "3rnrk1/1b3pp1/4pb2/p3q3/1p1N4/3B2R1/PPPQN2P/1K4R1 w - - 2 24"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_motif",
+    "args": {
+     "motif": "battery",
+     "squares": "g1>g3",
+     "fen": "3rnrk1/1b3pp1/4pb2/p3q3/1p1N4/3B2R1/PPPQN2P/1K4R1 w - - 2 24",
+     "moves": ""
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_board",
+    "args": {
+     "moves": "Qh6 Be4",
+     "fen": "3rnrk1/1b3pp1/4pb2/p3q3/1p1N4/3B2R1/PPPQN2P/1K4R1 w - - 2 24",
+     "claims": "White: Qh6, Rd3; Black: Be4, Kg8"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_board",
+    "args": {
+     "moves": "Qh6 Be4",
+     "fen": "3rnrk1/1b3pp1/4pb2/p3q3/1p1N4/3B2R1/PPPQN2P/1K4R1 w - - 2 24",
+     "claims": "White: Qh6, Bd3, Rg3; Black: Be4, Kg8"
+    }
+   },
+   {
+    "index": 6,
+    "name": "check_motif",
+    "args": {
+     "moves": "Qh6 Be4 Rh3",
+     "motif": "battery",
+     "squares": "h3>h6",
+     "fen": "3rnrk1/1b3pp1/4pb2/p3q3/1p1N4/3B2R1/PPPQN2P/1K4R1 w - - 2 24"
+    }
+   },
+   {
+    "index": 7,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Qh7, Rh3; Black: Kg8, Pf7, Bf6, Ne8; checkmate",
+     "moves": "Qh6 Be4 Rh3 g6 Qh7#",
+     "fen": "3rnrk1/1b3pp1/4pb2/p3q3/1p1N4/3B2R1/PPPQN2P/1K4R1 w - - 2 24"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_164150_puzzles-hard10",
+  "id": "002mG",
+  "fen": "5r1k/B1p3pp/2Qb1p2/3Pq3/P6P/8/2P2K2/3R1R2 b - - 2 36",
+  "line": "36... Re8 37. Qxe8+ ( 37. Rde1 Qg3# ) 37... Qxe8 38. Be3 ( 38. Rb1 c5 39. Rfe1\nQxa4 ) 38... Qxa4 39. Rd4 Qxc2+ 40. Kf3 Qf5+ 41. Ke2 *\n\nPosition where the line was cut off, still sharp: 7k/2p3pp/3b1p2/3P1q2/3R3P/4B3/4K3/5R2 b - - 3 41 — evaluation -4.12\nFinal position of the Rde1 line: 4r2k/B1p3pp/2Qb1p2/3P4/P6P/6q1/2P2K2/4RR2 w - - 5 38 — evaluation checkmate\nFinal position of the Rb1 line: 7k/B5pp/3b1p2/2pP4/q6P/8/2P2K2/1R2R3 w - - 0 40 — evaluation -2.62",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_board",
+    "args": {
+     "moves": "Re8 Rde1 Qg3#",
+     "claims": "White: Kf2, Re1, Rf1, Ba7, c2, d5, h4, a4; Black: Kh8, Qg3, Bd6, Re8, c7, f6, g7, h7; checkmate",
+     "fen": "5r1k/B1p3pp/2Qb1p2/3Pq3/P6P/8/2P2K2/3R1R2 b - - 2 36"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_motif",
+    "args": {
+     "fen": "5r1k/B1p3pp/2Qb1p2/3Pq3/P6P/8/2P2K2/3R1R2 b - - 2 36",
+     "motif": "battery",
+     "squares": "d6>e5"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_motif",
+    "args": {
+     "motif": "fork",
+     "squares": "f5>f3-f1",
+     "fen": "5r1k/B1p3pp/2Qb1p2/3Pq3/P6P/8/2P2K2/3R1R2 b - - 2 36",
+     "moves": "Re8 Qxe8+ Qxe8 Be3 Qxa4 Rd4 Qxc2+ Kf3 Qf5+"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_motif",
+    "args": {
+     "squares": "h4",
+     "moves": "Re8 Qxe8+ Qxe8 Be3 Qxa4",
+     "motif": "hanging",
+     "fen": "5r1k/B1p3pp/2Qb1p2/3Pq3/P6P/8/2P2K2/3R1R2 b - - 2 36"
+    }
+   },
+   {
+    "index": 6,
+    "name": "check_motif",
+    "args": {
+     "squares": "c2",
+     "moves": "Re8 Qxe8+ Qxe8 Be3 Qxa4",
+     "fen": "5r1k/B1p3pp/2Qb1p2/3Pq3/P6P/8/2P2K2/3R1R2 b - - 2 36",
+     "motif": "hanging"
+    }
+   },
+   {
+    "index": 7,
+    "name": "check_board",
+    "args": {
+     "fen": "5r1k/B1p3pp/2Qb1p2/3Pq3/P6P/8/2P2K2/3R1R2 b - - 2 36",
+     "claims": "White: Ke2, Rf1, Rd4, Be3, pawns a4, d5, h4; Black: Kh8, Qf5, Bd6, pawns c7, f6, g7, h7",
+     "moves": "Re8 Qxe8+ Qxe8 Be3 Qxa4 Rd4 Qxc2+ Kf3 Qf5+ Ke2"
+    }
+   },
+   {
+    "index": 8,
+    "name": "check_board",
+    "args": {
+     "fen": "5r1k/B1p3pp/2Qb1p2/3Pq3/P6P/8/2P2K2/3R1R2 b - - 2 36",
+     "moves": "Re8 Qxe8+ Qxe8 Be3 Qxa4 Rd4 Qxc2+ Kf3 Qf5+ Ke2",
+     "claims": "White: Ke2, Rf1, Rd4, Be3, Pa4, Pd5, Ph4; Black: Kh8, Qf5, Bd6, Pc7, Pf6, Pg7, Ph7"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_164150_puzzles-hard10",
+  "id": "00347",
+  "fen": "8/2p5/8/2pPk2p/8/3K3P/6P1/8 b - - 2 42",
+  "line": "42... h4 43. Kc4 Kd6 44. g4 hxg3 45. h4 g2 46. h5 g1=Q 47. h6 *\n\nPosition where the line was cut off, still sharp: 8/2p5/3k3P/2pP4/2K5/8/8/6q1 b - - 0 47 — evaluation -7.69",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_board",
+    "args": {
+     "moves": "h4 Kc4 Kd6 g4 hxg3 h4 g2 h5 g1=Q h6",
+     "claims": "White: Kc4, Pd5, Ph6; Black: Kd6, Qg1, Pc7, Pc5",
+     "fen": "8/2p5/8/2pPk2p/8/3K3P/6P1/8 b - - 2 42"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_164150_smoke",
+  "id": "N7XFOnPO_59",
+  "fen": "4r1k1/pb4pQ/1p3qB1/2n5/8/P1p2P2/1P4PP/5R1K b - - 3 30",
+  "line": "30... Kf8 31. Qh8+ Ke7 32. Qxe8+ Kd6 33. Rd1+ Kc7 34. bxc3 Bxf3 35. Rf1 *\n\nPosition where the line was cut off, still sharp: 4Q3/p1k3p1/1p3qB1/2n5/8/P1P2b2/6PP/5R1K b - - 1 35 — evaluation +5.20",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Qe8, Bg6, Rf1, Pa3, Pc3, Pg2, Ph2; Black: Kc7, Qf6, Bf3, Nc5, Pa7, Pb6, Pg7",
+     "moves": "",
+     "fen": "4Q3/p1k3p1/1p3qB1/2n5/8/P1p2b2/6PP/5R1K b - - 1 35"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_board",
+    "args": {
+     "moves": "Kf8 Qh8+ Ke7 Qxe8+ Kd6 Rd1+ Kc7 bxc3 Bxf3 Rf1",
+     "fen": "4r1k1/pb4pQ/1p3qB1/2n5/8/P1p2P2/1P4PP/5R1K b - - 3 30",
+     "claims": "White: Qe8, Bg6, Rf1, Pa3, Pc3, Pg2, Ph2; Black: Kc7, Qf6, Bf3, Nc5, Pa7, Pb6, Pg7"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_motif",
+    "args": {
+     "moves": "Kf8 Qh8+ Ke7 Qxe8+ Kd6 Rd1+ Kc7 bxc3 Bxf3 Rf1",
+     "squares": "f1>f3>f6",
+     "fen": "4r1k1/pb4pQ/1p3qB1/2n5/8/P1p2P2/1P4PP/5R1K b - - 3 30",
+     "motif": "pin"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_motif",
+    "args": {
+     "motif": "hanging",
+     "squares": "f3",
+     "moves": "Kf8 Qh8+ Ke7 Qxe8+ Kd6 Rd1+ Kc7 bxc3 Bxf3 Rf1",
+     "fen": "4r1k1/pb4pQ/1p3qB1/2n5/8/P1p2P2/1P4PP/5R1K b - - 3 30"
+    }
+   },
+   {
+    "index": 6,
+    "name": "check_motif",
+    "args": {
+     "moves": "Kf8 Qh8+ Ke7 Qxe8+ Kd6 Rd1+ Kc7 bxc3",
+     "motif": "fork",
+     "fen": "4r1k1/pb4pQ/1p3qB1/2n5/8/P1p2P2/1P4PP/5R1K b - - 3 30",
+     "squares": "f3>f1-g2"
+    }
+   },
+   {
+    "index": 7,
+    "name": "check_motif",
+    "args": {
+     "moves": "Kf8 Qh8+ Ke7 Qxe8+ Kd6 Rd1+ Kc7 bxc3 Bxf3",
+     "squares": "f3>f1-g2",
+     "motif": "fork",
+     "fen": "4r1k1/pb4pQ/1p3qB1/2n5/8/P1p2P2/1P4PP/5R1K b - - 3 30"
+    }
+   },
+   {
+    "index": 8,
+    "name": "check_motif",
+    "args": {
+     "fen": "4r1k1/pb4pQ/1p3qB1/2n5/8/P1p2P2/1P4PP/5R1K b - - 3 30",
+     "motif": "fork",
+     "squares": "f3>d1-g2",
+     "moves": "Kf8 Qh8+ Ke7 Qxe8+ Kd6 Rd1+ Kc7 bxc3 Bxf3"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_164150_smoke",
+  "id": "CPugnPNA_63",
+  "fen": "3r2k1/5p2/7p/3p4/3Pn3/1P2q1PP/6P1/2QR3K b - - 4 32",
+  "line": "After Nf2+:\n32... Nf2+ 33. Kh2 Nxd1 34. Qxd1 Rd6 *\n\nFinal position: 6k1/5p2/3r3p/3p4/3P4/1P2q1PP/6PK/3Q4 w - - 1 35 — evaluation -4.53\n\nAfter Qxc1, the other playable move:\n32... Qxc1 33. Rxc1 Nxg3+ 34. Kh2 Nf5 *\n\nFinal position: 3r2k1/5p2/7p/3p1n2/3P4/1P5P/6PK/2R5 w - - 2 35 — evaluation -4.45",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_motif",
+    "args": {
+     "squares": "f2>h1-d1",
+     "motif": "fork",
+     "fen": "3r2k1/5p2/7p/3p4/3Pn3/1P2q1PP/6P1/2QR3K b - - 4 32"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_motif",
+    "args": {
+     "moves": "Nf2+",
+     "squares": "f2>h1-d1",
+     "fen": "3r2k1/5p2/7p/3p4/3Pn3/1P2q1PP/6P1/2QR3K b - - 4 32",
+     "motif": "fork"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_motif",
+    "args": {
+     "moves": "Qxc1 Rxc1 Nxg3+ Kh2 Ne2",
+     "motif": "fork",
+     "fen": "3r2k1/5p2/7p/3p4/3Pn3/1P2q1PP/6P1/2QR3K b - - 4 32",
+     "squares": "e2>c1-d4"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_board",
+    "args": {
+     "fen": "3r2k1/5p2/7p/3p4/3Pn3/1P2q1PP/6P1/2QR3K b - - 4 32",
+     "claims": "White: Kh1, Qc1, Rd1, Pb3, Pd4, Pg3, Ph3, Pg2; Black: Kg8, Qe3, Rd8, Ne4, Pd5, Pf7, Ph6"
+    }
+   },
+   {
+    "index": 6,
+    "name": "check_motif",
+    "args": {
+     "fen": "3r2k1/5p2/7p/3p4/3Pn3/1P2q1PP/6P1/2QR3K b - - 4 32",
+     "motif": "hanging",
+     "squares": "g3",
+     "moves": "Qxc1 Rxc1"
+    }
+   },
+   {
+    "index": 7,
+    "name": "check_motif",
+    "args": {
+     "fen": "3r2k1/5p2/7p/3p4/3Pn3/1P2q1PP/6P1/2QR3K b - - 4 32",
+     "moves": "Qxc1 Rxc1 Nxg3+ Kh2",
+     "squares": "d4",
+     "motif": "hanging"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_164150_smoke",
+  "id": "UMBlXuHl_15",
+  "fen": "r3kb1r/ppqn1ppp/2p1pn2/3p1b2/2PP4/1QN1PN2/PP2BPPP/R1B2RK1 b kq - 5 8",
+  "line": "After h6:\n8... h6 9. Bd2 Bd6 10. Rfc1 Qb8 *\n\nFinal position: rq2k2r/pp1n1pp1/2pbpn1p/3p1b2/2PP4/1QN1PN2/PP1BBPPP/R1R3K1 w kq - 4 11 — evaluation -0.30\n\nAfter Bd6, the other playable move:\n8... Bd6 9. Bd2 h6 10. Rfc1 Qb8 11. h3 *\n\nFinal position: rq2k2r/pp1n1pp1/2pbpn1p/3p1b2/2PP4/1QN1PN1P/PP1BBPP1/R1R3K1 b kq - 0 11 — evaluation -0.26",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Kg1, Ra1, Rc1, Be2, Bd2, Nc3, Nf3, Qb3, Pa2, Pb2, Pc4, Pd4, Pe3, Pf2, Pg2, Ph2; Black: Ke8, Ra8, Rh8, Bd6, Bf5, Nd7, Nf6, Qb8, Pa7, Pb7, Pc6, Pd5, Pe6, Pf7, Pg7, Ph6",
+     "moves": "h6 Bd2 Bd6 Rfc1 Qb8",
+     "fen": "r3kb1r/ppqn1ppp/2p1pn2/3p1b2/2PP4/1QN1PN2/PP2BPPP/R1B2RK1 b kq - 5 8"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_board",
+    "args": {
+     "moves": "h6 Bd2",
+     "claims": "White: Bd2; Black: h6",
+     "fen": "r3kb1r/ppqn1ppp/2p1pn2/3p1b2/2PP4/1QN1PN2/PP2BPPP/R1B2RK1 b kq - 5 8"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_motif",
+    "args": {
+     "motif": "hanging",
+     "fen": "r3kb1r/ppqn1ppp/2p1pn2/3p1b2/2PP4/1QN1PN2/PP2BPPP/R1B2RK1 b kq - 5 8",
+     "squares": "b7"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_motif",
+    "args": {
+     "fen": "r3kb1r/ppqn1ppp/2p1pn2/3p1b2/2PP4/1QN1PN2/PP2BPPP/R1B2RK1 b kq - 5 8",
+     "squares": "b8>d6",
+     "moves": "h6 Bd2 Bd6 Rfc1 Qb8",
+     "motif": "battery"
+    }
+   },
+   {
+    "index": 6,
+    "name": "check_motif",
+    "args": {
+     "fen": "r3kb1r/ppqn1ppp/2p1pn2/3p1b2/2PP4/1QN1PN2/PP2BPPP/R1B2RK1 b kq - 5 8",
+     "motif": "battery",
+     "moves": "Bd6",
+     "squares": "c7>d6"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_164150_smoke",
+  "id": "YRppvvrC_26",
+  "fen": "r1bq1rk1/p3b1pp/n1p5/1p1pp3/3P4/1PP3N1/P5PP/RNBQR1K1 w - - 0 14",
+  "line": "After Rxe5:\n14. Rxe5 Bd6 15. Re3 Qh4 16. Nd2 *\n\nFinal position: r1b2rk1/p5pp/n1pb4/1p1p4/3P3q/1PP1R1N1/P2N2PP/R1BQ2K1 b - - 4 16 — evaluation -1.19\n\nAfter dxe5, the other playable move:\n14. dxe5 Nc5 15. b4 Ne6 16. a4 *\n\nFinal position: r1bq1rk1/p3b1pp/2p1n3/1p1pP3/PP6/2P3N1/6PP/RNBQR1K1 b - - 0 16 — evaluation -1.45",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_motif",
+    "args": {
+     "squares": "e5",
+     "fen": "r1bq1rk1/p3b1pp/n1p5/1p1pp3/3P4/1PP3N1/P5PP/RNBQR1K1 w - - 0 14",
+     "motif": "hanging"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_board",
+    "args": {
+     "moves": "Rxe5 Bd6 Re3 Qh4 Nd2",
+     "claims": "White: Nd2, Re3, Qd1, Ra1, Bc1, Pa2, Pb3, Pc3, Pd4, Pg2, Ph2; Black: Ra8, Bc8, Rf8, Kg8, Pa7, Pb5, Pc6, Pd5, Bd6, Qh4, Na6",
+     "fen": "r1bq1rk1/p3b1pp/n1p5/1p1pp3/3P4/1PP3N1/P5PP/RNBQR1K1 w - - 0 14"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_board",
+    "args": {
+     "fen": "r1bq1rk1/p3b1pp/n1p5/1p1pp3/3P4/1PP3N1/P5PP/RNBQR1K1 w - - 0 14",
+     "moves": "Rxe5 Bd6",
+     "claims": "White: Re5, Nd1, Bc1, Ra1, Qd1, Pa2, Pb3, Pc3, Pd4, Pg2, Ph2, Ng3; Black: Ra8, Bc8, Rf8, Kg8, Pa7, Pb5, Pc6, Pd5, Bd6, Qe8, Na6"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Nb1, Bc1, Ra1, Qd1, Re5, Ng3, Pa2, Pb3, Pc3, Pd4, Pg2, Ph2; Black: Ra8, Bc8, Rf8, Kg8, Pa7, Pb5, Pc6, Pd5, Bd6, Qd8, Na6",
+     "moves": "Rxe5 Bd6",
+     "fen": "r1bq1rk1/p3b1pp/n1p5/1p1pp3/3P4/1PP3N1/P5PP/RNBQR1K1 w - - 0 14"
+    }
+   },
+   {
+    "index": 6,
+    "name": "check_motif",
+    "args": {
+     "moves": "Rxe5 Bd6",
+     "fen": "r1bq1rk1/p3b1pp/n1p5/1p1pp3/3P4/1PP3N1/P5PP/RNBQR1K1 w - - 0 14",
+     "squares": "e5",
+     "motif": "hanging"
+    }
+   },
+   {
+    "index": 7,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Nb1, Bc1, Ra1, Qd1, Re1, Ng3, Pa2, Pb3, Pc3, Pe5, Pg2, Ph2; Black: Ra8, Bc8, Rf8, Kg8, Pa7, Pb5, Pc6, Pd5, Be7, Qd8, Nc5",
+     "moves": "dxe5 Nc5",
+     "fen": "r1bq1rk1/p3b1pp/n1p5/1p1pp3/3P4/1PP3N1/P5PP/RNBQR1K1 w - - 0 14"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_164150_smoke",
+  "id": "otloA8m1_75",
+  "fen": "8/8/6pk/3P4/1pP2P2/rP2R1P1/7P/6K1 b - - 2 38",
+  "line": "After Ra2:\n38... Ra2 39. Rd3 Kg7 40. d6 Ra1+ 41. Kg2 Ra2+ 42. Kf3 *\n\nFinal position: 8/6k1/3P2p1/8/1pP2P2/1P1R1KP1/r6P/8 b - - 4 42 — evaluation +5.97\n\nAfter Kg7, the other playable move:\n38... Kg7 39. d6 Ra1+ 40. Kf2 Rd1 *\n\nFinal position: 8/6k1/3P2p1/8/1pP2P2/1P2R1P1/5K1P/3r4 w - - 3 41 — evaluation +5.47",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_board",
+    "args": {
+     "fen": "8/8/6pk/3P4/1pP2P2/rP2R1P1/7P/6K1 b - - 2 38",
+     "moves": "",
+     "claims": "White: Kg1, Re3, Pd5, Pc4, Pf4, Pb3, Pg3, Ph2; Black: Kh6, Ra3, Pb4, Pg6"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_board",
+    "args": {
+     "fen": "8/8/6pk/3P4/1pP2P2/rP2R1P1/7P/6K1 b - - 2 38",
+     "moves": "Ra2 Rd3 Kg7 d6 Ra1+ Kg2 Ra2+ Kf3",
+     "claims": "White: Kf3, Rd3, Pd6, Pc4, Pf4, Pb3, Pg3, Ph2; Black: Kg7, Ra2, Pg6"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_board",
+    "args": {
+     "fen": "8/8/6pk/3P4/1pP2P2/rP2R1P1/7P/6K1 b - - 2 38",
+     "claims": "White: Rd3, Pd5; Black: Ra2",
+     "moves": "Ra2 Rd3"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_motif",
+    "args": {
+     "squares": "b3",
+     "motif": "hanging",
+     "fen": "8/8/6pk/3P4/1pP2P2/rP2R1P1/7P/6K1 b - - 2 38"
+    }
+   },
+   {
+    "index": 6,
+    "name": "check_board",
+    "args": {
+     "moves": "Kg7 d6 Ra1+ Kf2",
+     "claims": "White: Pd6, Kf2; Black: Kg7, Ra1",
+     "fen": "8/8/6pk/3P4/1pP2P2/rP2R1P1/7P/6K1 b - - 2 38"
+    }
+   },
+   {
+    "index": 7,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Pd6; Black: Kg7",
+     "fen": "8/8/6pk/3P4/1pP2P2/rP2R1P1/7P/6K1 b - - 2 38",
+     "moves": "Kg7 d6"
+    }
+   },
+   {
+    "index": 8,
+    "name": "check_board",
+    "args": {
+     "moves": "Kg7 d6 Ra1+",
+     "fen": "8/8/6pk/3P4/1pP2P2/2R1R1P1/7P/6K1 b - - 2 38",
+     "claims": "White: Pd6; Black: Kg7, Ra1"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_164150_smoke",
+  "id": "lLUnJOh8_41",
+  "fen": "r7/ppp3bk/3pBqpp/3Pp3/5r2/3Q3P/PPP1RPP1/1R4K1 b - - 4 21",
+  "line": "After Rf8:\n21... Rf8 22. Rf1 e4 23. Rxe4 ( 23. Qc3 Qxc3 24. bxc3 ) 23... Rxf2 24. Rxf2\nQxf2+ 25. Kh1 Be5 26. Rxe5 *\n\nPosition where the line was cut off, still sharp: 5r2/ppp4k/3pB1pp/3PR3/8/3Q3P/PPP2qP1/7K b - - 0 26 — evaluation -4.53\nFinal position of the Qc3 line: 5r2/ppp3bk/3pB1pp/3P4/4pr2/2P4P/P1P1RPP1/5RK1 b - - 0 24 — evaluation -0.67\n\nAfter h5, the other playable move:\n21... h5 22. Rf1 Rf8 23. c3 c5 *\n\nFinal position: 5r2/pp4bk/3pBqp1/2pPp2p/5r2/2PQ3P/PP2RPP1/5RK1 w - c6 0 24 — evaluation -0.33",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_board",
+    "args": {
+     "fen": "r7/ppp3bk/3pBqpp/3Pp3/5r2/3Q3P/PPP1RPP1/1R4K1 b - - 4 21",
+     "moves": "",
+     "claims": "White: Kg1, Qd3, Rb1, Re2, Be6, Pa2, Pb2, Pc2, Pd5, Pf2, Pg2, Ph3; Black: Kh7, Qf6, Ra8, Rf4, Bg7, Pa7, Pb7, Pc7, Pd6, Pe5, Pg6, Ph6; black to move"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_board",
+    "args": {
+     "moves": "Rf8 Rf1 e4 Rxe4 Rxf2 Rxf2 Qxf2+ Kh1 Be5 Rxe5",
+     "claims": "White: Kh1, Qd3, Pb2, Pa2, Pc2, Pd5, Pg2, Ph3; Black: Kh7, Qf2, Ra8, Be5, Pa7, Pb7, Pc7, Pd6, Pe5, Pg6, Ph6; black to move",
+     "fen": "r7/ppp3bk/3pBqpp/3Pp3/5r2/3Q3P/PPP1RPP1/1R4K1 b - - 4 21"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Kg1, Qd3, Rf1, Re2, Be6, Pa2, Pb2, Pc2, Pd5, Pf2, Pg2, Ph3; Black: Kh7, Qf6, Rf8, Rf4, Bg7, Pa7, Pb7, Pc7, Pd6, Pe5, Pg6, Ph6; black to move",
+     "fen": "r7/ppp3bk/3pBqpp/3Pp3/5r2/3Q3P/PPP1RPP1/1R4K1 b - - 4 21",
+     "moves": "Rf8 Rf1"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_motif",
+    "args": {
+     "motif": "battery",
+     "moves": "Rf8",
+     "fen": "r7/ppp3bk/3pBqpp/3Pp3/5r2/3Q3P/PPP1RPP1/1R4K1 b - - 4 21",
+     "squares": "f8>f4"
+    }
+   },
+   {
+    "index": 6,
+    "name": "check_motif",
+    "args": {
+     "moves": "",
+     "fen": "r7/ppp3bk/3pBqpp/3Pp3/5r2/3Q3P/PPP1RPP1/1R4K1 b - - 4 21",
+     "motif": "battery",
+     "squares": "f6>f4"
+    }
+   },
+   {
+    "index": 7,
+    "name": "check_motif",
+    "args": {
+     "motif": "hanging",
+     "moves": "Rf8",
+     "squares": "f2",
+     "fen": "r7/ppp3bk/3pBqpp/3Pp3/5r2/3Q3P/PPP1RPP1/1R4K1 b - - 4 21"
+    }
+   },
+   {
+    "index": 8,
+    "name": "check_motif",
+    "args": {
+     "motif": "hanging",
+     "fen": "r7/ppp3bk/3pBqpp/3Pp3/5r2/3Q3P/PPP1RPP1/1R4K1 b - - 4 21",
+     "squares": "f2",
+     "moves": ""
+    }
+   },
+   {
+    "index": 9,
+    "name": "check_motif",
+    "args": {
+     "motif": "hanging",
+     "fen": "r7/ppp3bk/3pBqpp/3Pp3/5r2/3Q3P/PPP1RPP1/1R4K1 b - - 4 21",
+     "squares": "f2",
+     "moves": "Rf8 Rf1"
+    }
+   },
+   {
+    "index": 10,
+    "name": "check_motif",
+    "args": {
+     "moves": "Rf8 Rf1 e4",
+     "fen": "r7/ppp3bk/3pBqpp/3Pp3/5r2/3Q3P/PPP1RPP1/1R4K1 b - - 4 21",
+     "motif": "hanging",
+     "squares": "e4"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_164150_smoke",
+  "id": "uCU0XpqM_35",
+  "fen": "r4rk1/1ppn2p1/1pn1p1qp/4p3/4P3/2PP1NBP/PP1Q2PK/R4R2 b - - 5 18",
+  "line": "After Qh5:\n18... Qh5 19. a3 Ne7 20. d4 Ng6 *\n\nFinal position: r4rk1/1ppn2p1/1p2p1np/4p2q/3PP3/P1P2NBP/1P1Q2PK/R4R2 w - - 1 21 — evaluation +1.07\n\nAfter b5, the other playable move:\n18... b5 19. a3 Rad8 20. Qe3 Qh5 *\n\nFinal position: 3r1rk1/1ppn2p1/2n1p2p/1p2p2q/4P3/P1PPQNBP/1P4PK/R4R2 w - - 3 21 — evaluation +1.27",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_board",
+    "args": {
+     "fen": "r4rk1/1ppn2p1/1pn1p1qp/4p3/4P3/2PP1NBP/PP1Q2PK/R4R2 b - - 5 18",
+     "moves": "",
+     "claims": "White: Kg2, Qd2, Ra1, Rf1, Nf3, Bg3, Pa2, Pb2, Pc3, Pd3, Pe4, Ph3; Black: Kg8, Qg6, Ra8, Rf8, Nd7, Nc6, Pb7, Pc7, Pb6, Pe6, Ph6, Pe5"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_board",
+    "args": {
+     "fen": "r4rk1/1ppn2p1/1pn1p1qp/4p3/4P3/2PP1NBP/PP1Q2PK/R4R2 b - - 5 18",
+     "moves": "",
+     "claims": "White: Kh2, Pg2, Qd2, Ra1, Rf1, Nf3, Bg3, Pa2, Pb2, Pc3, Pd3, Pe4, Ph3; Black: Kg8, Qg6, Ra8, Rf8, Nd7, Nc6, Pb7, Pc7, Pb6, Pe6, Ph6, Pe5"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Kh2, Pg2, Qd2, Ra1, Rf1, Nf3, Bg3, Pa3, Pb2, Pc3, Pd4, Pe4, Ph3; Black: Kg8, Qh5, Ra8, Rf8, Nd7, Ng6, Pb7, Pc7, Pb6, Pe6, Ph6, Pe5",
+     "moves": "Qh5 a3 Ne7 d4 Ng6",
+     "fen": "r4rk1/1ppn2p1/1pn1p1qp/4p3/4P3/2PP1NBP/PP1Q2PK/R4R2 b - - 5 18"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_board",
+    "args": {
+     "moves": "Qh5 a3 Ne7",
+     "fen": "r4rk1/1ppn2p1/1pn1p1qp/4p3/4P3/2PP1NBP/PP1Q2PK/R4R2 b - - 5 18",
+     "claims": "White: Kh2, Pg2, Qd2, Ra1, Rf1, Nf3, Bg3, Pa3, Pb2, Pc3, Pd3, Pe4, Ph3; Black: Kg8, Qh5, Ra8, Rf8, Nd7, Ne7, Pb7, Pc7, Pb6, Pe6, Ph6, Pe5"
+    }
+   },
+   {
+    "index": 6,
+    "name": "check_board",
+    "args": {
+     "moves": "Qh5 a3",
+     "fen": "r4rk1/1ppn2p1/1pn1p1qp/4p3/4P3/2PP1NBP/PP1Q2PK/R4R2 b - - 5 18",
+     "claims": "White: Kh2, Pg2, Qd2, Ra1, Rf1, Nf3, Bg3, Pa3, Pb2, Pc3, Pd3, Pe4, Ph3; Black: Kg8, Qh5, Ra8, Rf8, Nd7, Nc6, Pb7, Pc7, Pb6, Pe6, Ph6, Pe5"
+    }
+   },
+   {
+    "index": 7,
+    "name": "check_motif",
+    "args": {
+     "squares": "e5",
+     "motif": "hanging",
+     "fen": "r4rk1/1ppn2p1/1pn1p1qp/4p3/4P3/2PP1NBP/PP1Q2PK/R4R2 b - - 5 18"
+    }
+   },
+   {
+    "index": 8,
+    "name": "check_board",
+    "args": {
+     "fen": "r4rk1/1ppn2p1/1pn1p1qp/4p3/4P3/2PP1NBP/PP1Q2PK/R4R2 b - - 5 18",
+     "moves": "b5 a3",
+     "claims": "White: Kh2, Pg2, Qd2, Ra1, Rf1, Nf3, Bg3, Pa3, Pb2, Pc3, Pd3, Pe4, Ph3; Black: Kg8, Qg6, Ra8, Rf8, Nd7, Nc6, Pb5, Pc7, Pb6, Pe6, Ph6, Pe5"
+    }
+   },
+   {
+    "index": 9,
+    "name": "check_board",
+    "args": {
+     "fen": "r4rk1/1ppn2p1/1pn1p1qp/4p3/4P3/2PP1NBP/PP1Q2PK/R4R2 b - - 5 18",
+     "claims": "White: Kh2, Pg2, Qd2, Ra1, Rf1, Nf3, Bg3, Pa3, Pb2, Pc3, Pd3, Pe4, Ph3; Black: Kg8, Qg6, Ra8, Rf8, Nd7, Nc6, Pb7, Pc7, Pb5, Pe6, Ph6, Pe5",
+     "moves": "b5 a3"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_164150_smoke",
+  "id": "OHg1h2zh_12",
+  "fen": "rn1qkb1r/pQp1pppp/2b2n2/6N1/4p3/8/PPPP1PPP/RNB1KB1R w KQkq - 1 7",
+  "line": "7. Bb5 Bxb5 8. Qxb5+ Nbd7 9. Nc3 *\n\nFinal position: r2qkb1r/p1pnpppp/5n2/1Q4N1/4p3/2N5/PPPP1PPP/R1B1K2R b KQkq - 2 9 — evaluation +1.05",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_motif",
+    "args": {
+     "squares": "b5>c6>a8",
+     "moves": "Bb5",
+     "motif": "pin",
+     "fen": "rn1qkb1r/pQp1pppp/2b2n2/6N1/4p3/8/PPPP1PPP/RNB1KB1R w KQkq - 1 7"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_motif",
+    "args": {
+     "moves": "Bb5",
+     "fen": "rn1qkb1r/pQp1pppp/2b2n2/6N1/4p3/8/PPPP1PPP/RNB1KB1R w KQkq - 1 7",
+     "squares": "b5>c6>e8",
+     "motif": "pin"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_motif",
+    "args": {
+     "squares": "c6",
+     "motif": "hanging",
+     "fen": "rn1qkb1r/pQp1pppp/2b2n2/6N1/4p3/8/PPPP1PPP/RNB1KB1R w KQkq - 1 7"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_motif",
+    "args": {
+     "motif": "hanging",
+     "fen": "rn1qkb1r/pQp1pppp/2b2n2/6N1/4p3/8/PPPP1PPP/RNB1KB1R w KQkq - 1 7",
+     "squares": "e4",
+     "moves": "Bb5 Bxb5 Qxb5+ Nbd7 Nc3"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_164150_smoke",
+  "id": "1UhgZtMA_71",
+  "fen": "4r1kr/1p3p2/5PP1/p1p3Q1/P2pq1P1/5R2/6K1/8 b - - 1 36",
+  "line": "After Qc2+:\n36... Qc2+ 37. Rf2 ( 37. Kg3 Qh2# ) 37... Qxg6 38. Qxg6+ fxg6 39. f7+ Kg7 40.\nfxe8=Q Rxe8 *\n\nFinal position: 4r3/1p4k1/6p1/p1p5/P2p2P1/8/5RK1/8 w - - 0 41 — evaluation -4.91\nFinal position of the Kg3 line: 4r1kr/1p3p2/5PP1/p1p3Q1/P2p2P1/5RK1/7q/8 w - - 4 38 — evaluation checkmate\n\nAfter Qe2+, the other playable move:\n36... Qe2+ 37. Rf2 Rh2+ 38. Kxh2 Qxf2+ 39. Kh3 Re3+ 40. Qxe3 dxe3 41. gxf7+ *\n\nPosition where the line was cut off, still sharp: 6k1/1p3P2/5P2/p1p5/P5P1/4p2K/5q2/8 b - - 0 41 — evaluation -11.29",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_motif",
+    "args": {
+     "fen": "4r1kr/1p3p2/5PP1/p1p3Q1/P2pq1p1/5R2/6K1/8 b - - 1 36",
+     "squares": "e4>f3>g2",
+     "motif": "pin"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_board",
+    "args": {
+     "moves": "Qc2+ Rf2 Qxg6",
+     "fen": "4r1kr/1p3p2/5PP1/p1p3Q1/P2pq1P1/5R2/6K1/8 b - - 1 36",
+     "claims": "White: Qg5, Rf2, Pf6, Pg4, Pa4; Black: Qg6, Re8, Rh8, Pb7, Pf7, Pc5, Pd4, Pa5, Kg8"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Kg2, Qg5, Rf2, Pf6, Pg6, Pg4, Pa4; Black: Qc2, Re8, Rh8, Pb7, Pf7, Pc5, Pd4, Pa5, Kg8",
+     "moves": "Qc2+ Rf2",
+     "fen": "4r1kr/1p3p2/5PP1/p1p3Q1/P2pq1P1/5R2/6K1/8 b - - 1 36"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_motif",
+    "args": {
+     "motif": "fork",
+     "squares": "f7>g8-e8",
+     "fen": "4r1kr/1p3p2/5PP1/p1p3Q1/P2pq1p1/5R2/6K1/8 b - - 1 36"
+    }
+   },
+   {
+    "index": 6,
+    "name": "check_motif",
+    "args": {
+     "fen": "4r1kr/1p3p2/5PP1/p1p3Q1/P2pq1P1/5R2/6K1/8 b - - 1 36",
+     "squares": "f7>g8-e8",
+     "motif": "fork",
+     "moves": "Qc2+ Rf2 Qxg6 Qxg6+ fxg6"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_164150_smoke",
+  "id": "IMkTMytu_21",
+  "fen": "r2q1rk1/pp1bppbp/3p1np1/8/3BP3/1BN2P2/PPPQ2PP/R3K2R b KQ - 0 11",
+  "line": "After b5:\n11... b5 12. h4 a5 13. a4 bxa4 14. Nxa4 *\n\nFinal position: r2q1rk1/3bppbp/3p1np1/p7/N2BP2P/1B3P2/1PPQ2P1/R3K2R b KQ - 0 14 — evaluation -0.06\n\nAfter e6, the other playable move:\n11... e6 12. O-O-O b5 13. Be3 ( 13. g4 b4 ) 13... a5 14. a4 bxa4 15. Nxa4 Bxa4\n16. Bxa4 *\n\nFinal position: r2q1rk1/5pbp/3ppnp1/p7/B3P3/4BP2/1PPQ2PP/2KR3R b - - 0 16 — evaluation -0.95\nFinal position of the g4 line: r2q1rk1/p2b1pbp/3ppnp1/8/1p1BP1P1/1BN2P2/PPPQ3P/2KR3R w - - 0 14 — evaluation +0.00",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_board",
+    "args": {
+     "moves": "",
+     "claims": "White: Ke1, Ra1, Rh1, Qd2, Bb3, Bd4, Nc3, Pa2, Pb2, Pc2, Pe4, Pf3, Pg2, Ph2; Black: Kg8, Ra8, Rf8, Qd8, Bd7, Bg7, Nf6, Pa7, Pb7, Pd6, Pe7, Pf7, Pg6, Ph7; black to move",
+     "fen": "r2q1rk1/pp1bppbp/3p1np1/8/3BP3/1BN2P2/PPPQ2PP/R3K2R b KQ - 0 11"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_board",
+    "args": {
+     "moves": "b5 h4 a5 a4 bxa4 Nxa4",
+     "claims": "White: Ke1, Ra1, Rh1, Qd2, Bb3, Bd4, Na4, Pb2, Pc2, Pe4, Pf3, Pg2, Ph4; Black: Kg8, Ra8, Rf8, Qd8, Bd7, Bg7, Nf6, Pa5, Pd6, Pe7, Pf7, Pg6, Ph7; black to move",
+     "fen": "r2q1rk1/pp1bppbp/3p1np1/8/3BP3/1BN2P2/PPPQ2PP/R3K2R b KQ - 0 11"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_board",
+    "args": {
+     "fen": "r2q1rk1/pp1bppbp/3p1np1/8/3BP3/1BN2P2/PPPQ2PP/R3K2R b KQ - 0 11",
+     "moves": "b5",
+     "claims": "White: Ke1, Ra1, Rh1, Qd2, Bb3, Bd4, Nc3, Pa2, Pb2, Pc2, Pe4, Pf3, Pg2, Ph2; Black: Kg8, Ra8, Rf8, Qd8, Bd7, Bg7, Nf6, Pa7, Pb5, Pd6, Pe7, Pf7, Pg6, Ph7; white to move"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_board",
+    "args": {
+     "moves": "b5 h4",
+     "fen": "r2q1rk1/pp1bppbp/3p1np1/8/3BP3/1BN2P2/PPPQ2PP/R3K2R b KQ - 0 11",
+     "claims": "White: Ke1, Ra1, Rh1, Qd2, Bb3, Bd4, Nc3, Pa2, Pb2, Pc2, Pe4, Pf3, Pg2, Ph4; Black: Kg8, Ra8, Rf8, Qd8, Bd7, Bg7, Nf6, Pa7, Pb5, Pd6, Pe7, Pf7, Pg6, Ph7; black to move"
+    }
+   },
+   {
+    "index": 6,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Ke1, Ra1, Rh1, Qd2, Bb3, Bd4, Nc3, Pa2, Pb2, Pc2, Pe4, Pf3, Pg2, Ph4; Black: Kg8, Ra8, Rf8, Qd8, Bd7, Bg7, Nf6, Pa5, Pb5, Pd6, Pe7, Pf7, Pg6, Ph7; white to move",
+     "fen": "r2q1rk1/pp1bppbp/3p1np1/8/3BP3/1BN2P2/PPPQ2PP/R3K2R b KQ - 0 11",
+     "moves": "b5 h4 a5"
+    }
+   },
+   {
+    "index": 7,
+    "name": "check_motif",
+    "args": {
+     "motif": "hanging",
+     "fen": "r2q1rk1/pp1bppbp/3p1np1/8/3BP3/1BN2P2/PPPQ2PP/R3K2R b KQ - 0 11",
+     "squares": "d6"
+    }
+   },
+   {
+    "index": 8,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Ke1, Ra1, Rh1, Qd2, Bb3, Bd4, Nc3, Pa2, Pb2, Pc2, Pe4, Pf3, Pg2, Ph2; Black: Kg8, Ra8, Rf8, Qd8, Bd7, Bg7, Nf6, Pa7, Pb7, Pd6, Pe6, Pf7, Pg6, Ph7; white to move",
+     "fen": "r2q1rk1/pp1bppbp/3p1np1/8/3BP3/1BN2P2/PPPQ2PP/R3K2R b KQ - 0 11",
+     "moves": "e6"
+    }
+   },
+   {
+    "index": 9,
+    "name": "check_board",
+    "args": {
+     "fen": "r2q1rk1/pp1bppbp/3p1np1/8/3BP3/1BN2P2/PPPQ2PP/R3K2R b KQ - 0 11",
+     "moves": "e6 O-O-O",
+     "claims": "White: Kc1, Rd1, Rh1, Qd2, Bb3, Bd4, Nc3, Pa2, Pb2, Pc2, Pe4, Pf3, Pg2, Ph2; Black: Kg8, Ra8, Rf8, Qd8, Bd7, Bg7, Nf6, Pa7, Pb7, Pd6, Pe6, Pf7, Pg6, Ph7; black to move"
+    }
+   },
+   {
+    "index": 10,
+    "name": "check_motif",
+    "args": {
+     "squares": "d6",
+     "motif": "hanging",
+     "moves": "e6 O-O-O",
+     "fen": "r2q1rk1/pp1bppbp/3ppnp1/8/3BP3/1BN2P2/PPPQ2PP/R3K2R b KQ - 0 11"
+    }
+   },
+   {
+    "index": 11,
+    "name": "check_motif",
+    "args": {
+     "motif": "hanging",
+     "fen": "r2q1rk1/pp1bppbp/3p1np1/8/3BP3/1BN2P2/PPPQ2PP/R3K2R b KQ - 0 11",
+     "squares": "d6",
+     "moves": "e6 O-O-O b5 Be3"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_170743_puzzles-hard10",
+  "id": "000h0",
+  "fen": "5rk1/p5p1/3bRr1p/1Pp4q/3p4/1P1Q1N2/P4PPP/4R1K1 b - - 0 22",
+  "line": "22... Rxf3 23. gxf3 Qxh2+ 24. Kf1 Qh3+ 25. Ke2 Qxe6+ 26. Kd1 *\n\nFinal position: 5rk1/p5p1/3bq2p/1Pp5/3p4/1P1Q1P2/P4P2/3KR3 b - - 1 26 — evaluation -4.70",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_motif",
+    "args": {
+     "fen": "5rk1/p5p1/3bRr1p/1Pp4q/3p4/1P1Q1N2/P4PPP/4R1K1 b - - 0 22",
+     "squares": "e1>e6",
+     "motif": "battery"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_motif",
+    "args": {
+     "fen": "5rk1/p5p1/3bRr1p/1Pp4q/3p4/1P1Q1N2/P4PPP/4R1K1 b - - 0 22",
+     "motif": "hanging",
+     "squares": "d6"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Qd3, Re1, Pa2, Pb3, Pb5, Pf2, Pf3, Kd1; Black: Qe6, Bd6, Rf8, Pa7, Pc5, Pd4, Pg7, Ph6",
+     "fen": "5rk1/p5p1/3bRr1p/1Pp4q/3p4/1P1Q1N2/P4PPP/4R1K1 b - - 0 22",
+     "moves": "Rxf3 gxf3 Qxh2+ Kf1 Qh3+ Ke2 Qxe6+ Kd1"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_motif",
+    "args": {
+     "fen": "5rk1/p5p1/3bRr1p/1Pp4q/3p4/1P1Q1N2/P4PPP/4R1K1 b - - 0 22",
+     "motif": "fork",
+     "moves": "Rxf3 gxf3 Qxh2+ Kf1 Qh3+",
+     "squares": "h3>f1-e6"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_170743_puzzles-hard10",
+  "id": "000jr",
+  "fen": "6k1/1p4pp/p5n1/5Q2/3BpP2/1P2PP1K/P1q4P/7r w - - 2 34",
+  "line": "34. Qd5+ Kf8 35. Bc5+ Ke8 36. Qe6+ Kd8 37. Bb6+ Qc7 38. Qd6+ Ke8 *\n\nPosition where the line was cut off, still sharp: 4k3/1pq3pp/pB1Q2n1/8/4pP2/1P2PP1K/P6P/7r w - - 12 39 — evaluation +6.89",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_board",
+    "args": {
+     "moves": "34. Qd5+ Kf8 35. Bc5+ Ke8 36. Qe6+ Kd8 37. Bb6+ Qc7 38. Qd6+ Ke8",
+     "fen": "6k1/1p4pp/p5n1/5Q2/3BpP2/1P2PP1K/P1q4P/7r w - - 2 34",
+     "claims": "White: Qd6, Bb6, Ph2, Pa2, Pb3, Pf3, Pf4, Pe3, Kh3; Black: Ke8, Qc7, Pg7, Ph7, Pa6, Pb7, Pe4, Ng6, Rh1"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_motif",
+    "args": {
+     "moves": "34. Qd5+ Kf8 35. Bc5+ Ke8 36. Qe6+ Kd8 37. Bb6+ Qc7 38. Qd6+ Ke8",
+     "fen": "6k1/1p4pp/p5n1/5Q2/3BpP2/1P2PP1K/P1q4P/7r w - - 2 34",
+     "squares": "b6>c7>e8",
+     "motif": "pin"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_170743_puzzles-hard10",
+  "id": "000qP",
+  "fen": "8/7R/8/5p2/4bk1P/8/2r5/5KR1 b - - 8 51",
+  "line": "51... Kf3 52. Ke1 Rc1+ 53. Kd2 Rxg1 *\n\nFinal position: 8/7R/8/5p2/4b2P/5k2/3K4/6r1 w - - 0 54 — evaluation -4.39",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Kf1, Rg1, Rh7, Ph4; Black: Kf4, Be4, Rc2, Pf5",
+     "moves": "",
+     "fen": "8/7R/8/5p2/4bk1P/8/2r5/5KR1 b - - 8 51"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_board",
+    "args": {
+     "fen": "8/7R/8/5p2/4bk1P/8/2r5/5KR1 b - - 8 51",
+     "claims": "White: Kf1, Rg1, Rh7, Ph4; Black: Kf3, Be4, Rc2, Pf5; checkmate",
+     "moves": "Kf3 52. h5 Rc1#"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_board",
+    "args": {
+     "moves": "Kf3 52. h5 Rc1#",
+     "fen": "8/7R/8/5p2/4bk1P/8/2r5/5KR1 b - - 8 51",
+     "claims": "White: Kf1, Rg1, Rh7, Ph5; Black: Kf3, Be4, Rc1, Pf5; checkmate"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Ke1, Rg1, Rh7, Ph4; Black: Kf3, Be4, Rc1, Pf5; check",
+     "moves": "Kf3 52. Ke1 Rc1+",
+     "fen": "8/7R/8/5p2/4bk1P/8/2r5/5KR1 b - - 8 51"
+    }
+   },
+   {
+    "index": 6,
+    "name": "check_board",
+    "args": {
+     "moves": "Kf3 52. Ke1 Rc1+ 53. Kd2 Rxg1",
+     "fen": "8/7R/8/5p2/4bk1P/8/2r5/5KR1 b - - 8 51",
+     "claims": "White: Kd2, Rh7, Ph4; Black: Kf3, Be4, Rg1, Pf5"
+    }
+   },
+   {
+    "index": 7,
+    "name": "check_motif",
+    "args": {
+     "motif": "skewer",
+     "moves": "Kf3 52. Ke1 Rc1+",
+     "fen": "8/7R/8/5p2/4bk1P/8/2r5/5KR1 b - - 8 51",
+     "squares": "c1>e1>g1"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_170743_puzzles-hard10",
+  "id": "001Oo",
+  "fen": "6k1/4p1bp/6p1/1p1pP3/qPpPp3/2P1P3/Q2B1KPP/8 w - - 3 24",
+  "line": "24. Qxa4 bxa4 25. b5 a3 26. Bc1 a2 27. Bb2 e6 28. b6 Bf8 *\n\nPosition where the line was cut off, still sharp: 5bk1/7p/1P2p1p1/3pP3/2pPp3/2P1P3/pB3KPP/8 w - - 1 29 — evaluation +6.38",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Kf2, Bd2, Pb4, Pc3, Pe3, Pe5, Pg2, Ph2; Black: Kg8, Bg7, Pa4, Pc4, Pd5, Pe4, Pe7, Pg6, Ph7",
+     "moves": "Qxa4 bxa4",
+     "fen": "6k1/4p1bp/6p1/1p1pP3/qPpPp3/2P1P3/Q2B1KPP/8 w - - 3 24"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_board",
+    "args": {
+     "fen": "6k1/4p1bp/6p1/1p1pP3/qPpPp3/2P1P3/Q2B1KPP/8 w - - 3 24",
+     "claims": "White: Kf2, Bb2, Pb6, Pc3, Pe3, Pe5, Pg2, Ph2; Black: Kg8, Bf8, Pa2, Pc4, Pd5, Pe4, Pe6, Pg6, Ph7",
+     "moves": "Qxa4 bxa4 b5 a3 Bc1 a2 Bb2 e6 b6 Bf8"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_board",
+    "args": {
+     "fen": "6k1/4p1bp/6p1/1p1pP3/qPpPp3/2P1P3/Q2B1KPP/8 w - - 3 24",
+     "claims": "White: Pb7, Pd6; Black: Pa2; White to move",
+     "moves": "Qxa4 bxa4 b5 a3 Bc1 a2 Bb2 e6 b6 Bf8 b7 Bd6 exd6"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_motif",
+    "args": {
+     "fen": "6k1/4p1bp/6p1/1p1pP3/qPpPp3/2P1P3/Q2B1KPP/8 w - - 3 24",
+     "motif": "hanging",
+     "squares": "a4"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_170743_puzzles-hard10",
+  "id": "001aK",
+  "fen": "6k1/5p2/4p3/P1B5/2P4P/4Pnp1/Rb2r3/5K2 w - - 0 34",
+  "line": "34. Kxe2 g2 35. e4 Bd4 ( 35... Ne5 36. Rxb2 Nxc4 37. Ra2 f5 38. exf5 Nxa5 ) (\n35... g1=Q 36. Bxg1 Nxg1+ 37. Kd3 Bg7 ) 36. Kxf3 Bxc5 ( 36... g1=Q 37. Rg2+\nQxg2+ 38. Kxg2 Bxc5 ) 37. Rxg2+ Kf8 *\n\nFinal position: 5k2/5p2/4p3/P1b5/2P1P2P/5K2/6R1/8 w - - 1 38 — evaluation +6.33\nPosition where the line was cut off, still sharp of the Ne5 line: 6k1/8/4p3/n1B2P2/7P/8/R3K1p1/8 w - - 0 39 — evaluation +6.27\nFinal position of the g1=Q line: 6k1/5pb1/4p3/P7/2P1P2P/3K4/R7/6n1 w - - 2 38 — evaluation +5.18\nPosition where the line was cut off, still sharp of the g1=Q line: 6k1/5p2/4p3/P1b5/2P1P2P/8/6K1/8 w - - 0 39 — evaluation +0.00",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_board",
+    "args": {
+     "moves": "",
+     "fen": "6k1/5p2/4p3/P1B5/2P4P/4Pnp1/Rb2r3/5K2 w - - 0 34",
+     "claims": "White: Kf1, Ra2, Bc5, Pa5, Pc4, Pe3, Ph4; Black: Kg8, Re2, Bb2, Nf3, Pg3, Pe6, Pf7"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_motif",
+    "args": {
+     "fen": "6k1/5p2/4p3/P1B5/2P4P/4Pnp1/Rb2r3/5K2 w - - 0 34",
+     "squares": "e2",
+     "motif": "hanging"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_motif",
+    "args": {
+     "moves": "Kxe2 g2 35. e4",
+     "squares": "f3",
+     "fen": "6k1/5p2/4p3/P1B5/2P4P/4Pnp1/Rb2r3/5K2 w - - 0 34",
+     "motif": "hanging"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_board",
+    "args": {
+     "moves": "Kxe2 g2 35. e4 Bd4 36. Kxf3 Bxc5 37. Rxg2+ Kf8",
+     "fen": "6k1/5p2/4p3/P1B5/2P4P/4Pnp1/Rb2r3/5K2 w - - 0 34",
+     "claims": "White: Kf3, Rg2, Pa5, Pc4, Pe4, Ph4; Black: Kf8, Bc5, Pe6, Pf7"
+    }
+   },
+   {
+    "index": 6,
+    "name": "check_board",
+    "args": {
+     "moves": "Kxe2 g2 35. e4 Ne5 36. Rxb2 Nxc4 37. Ra2 f5 38. exf5 Nxa5",
+     "claims": "White: Ke2, Ra2, Pc4, Pe4, Ph4; Black: Kg8, Na5, Pg2, Pf7, Pe6",
+     "fen": "6k1/5p2/4p3/P1B5/2P4P/4Pnp1/Rb2r3/5K2 w - - 0 34"
+    }
+   },
+   {
+    "index": 7,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Kd3, Ra2, Pa5, Pc4, Pe4, Ph4; Black: Kg8, Ng1, Bg7, Pe6, Pf7",
+     "fen": "6k1/5p2/4p3/P1B5/2P4P/4Pnp1/Rb2r3/5K2 w - - 0 34",
+     "moves": "Kxe2 g2 35. e4 g1=Q 36. Bxg1 Nxg1+ 37. Kd3 Bg7"
+    }
+   },
+   {
+    "index": 8,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Kg2, Ra2, Pa5, Pc4, Pe4, Ph4; Black: Kg8, Bc5, Pe6, Pf7",
+     "fen": "6k1/5p2/4p3/P1B5/2P4P/4Pnp1/Rb2r3/5K2 w - - 0 34",
+     "moves": "Kxe2 g2 35. e4 Bd4 36. Kxf3 g1=Q 37. Rg2+ Qxg2+ 38. Kxg2 Bxc5"
+    }
+   },
+   {
+    "index": 9,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Ke2, Ra2, Bc5, Pa5, Pc4, Pe4, Ph4; Black: Kg8, Bb2, Nf3, Pg2, Pe6, Pf7",
+     "fen": "6k1/5p2/4p3/P1B5/2P4P/4Pnp1/Rb2r3/5K2 w - - 0 34",
+     "moves": "Kxe2 g2 35. e4"
+    }
+   },
+   {
+    "index": 10,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Kf3, Ra2, Bc5, Pa5, Pc4, Pe4, Ph4; Black: Kg8, Bd4, Pg2, Pe6, Pf7",
+     "fen": "6k1/5p2/4p3/P1B5/2P4P/4Pnp1/Rb2r3/5K2 w - - 0 34",
+     "moves": "Kxe2 g2 35. e4 Bd4 36. Kxf3"
+    }
+   },
+   {
+    "index": 11,
+    "name": "check_board",
+    "args": {
+     "fen": "6k1/5p2/4p3/P1B5/2P4P/4Pnp1/Rb2r3/5K2 w - - 0 34",
+     "claims": "White: Kf3, Ra2, Pa5, Pc4, Pe4, Ph4; Black: Kg8, Bc5, Pg2, Pe6, Pf7",
+     "moves": "Kxe2 g2 35. e4 Bd4 36. Kxf3 Bxc5"
+    }
+   },
+   {
+    "index": 12,
+    "name": "check_motif",
+    "args": {
+     "fen": "6k1/5p2/4p3/P1B5/2P4P/4Pnp1/Rb2r3/5K2 w - - 0 34",
+     "moves": "Kxe2 g2 35. e4 Bd4 36. Kxf3 g1=Q 37. Rg2+",
+     "motif": "skewer",
+     "squares": "g2>g1>g8"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_170743_puzzles-hard10",
+  "id": "001u3",
+  "fen": "2r3k1/p4pp1/Qq2p2p/b1Np4/2nP1P2/4P1P1/5K1P/2B1N3 w - - 4 34",
+  "line": "34. Qxc8+ Kh7 35. Qb7 Bxe1+ 36. Kxe1 Qa5+ 37. Kd1 Qa2 38. Qxf7 Qf2 *\n\nPosition where the line was cut off, still sharp: 8/p4Qpk/4p2p/2Np4/2nP1P2/4P1P1/5q1P/2BK4 w - - 1 39 — evaluation +2.47",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_board",
+    "args": {
+     "moves": "",
+     "claims": "White: Qa6, Nc5, Ne1, Bc1, Kf2, Pd4, Pe3, Pf4, Pg3, Ph2; Black: Rc8, Kg8, Qb6, Ba5, Nc4, Pa7, Pd5, Pe6, Pf7, Pg7, Ph6",
+     "fen": "2r3k1/p4pp1/Qq2p2p/b1Np4/2nP1P2/4P1P1/5K1P/2B1N3 w - - 4 34"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Qf7, Nc5, Bc1, Kd1, Pe3, Pf4, Pg3, Ph2; Black: Qf2, Nc4, Kg7, Pa7, Pd5, Pe6, Ph6, Pg7",
+     "moves": "Qxc8+ Kh7 Qb7 Bxe1+ Kxe1 Qa5+ Kd1 Qa2 Qxf7 Qf2",
+     "fen": "2r3k1/p4pp1/Qq2p2p/b1Np4/2nP1P2/4P1P1/5K1P/2B1N3 w - - 4 34"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Qf7, Nc5, Bc1, Kd1, Pe3, Pf4, Pg3, Ph2; Black: Qf2, Nc4, Kh7, Pa7, Pd5, Pe6, Ph6, Pg7",
+     "fen": "2r3k1/p4pp1/Qq2p2p/b1Np4/2nP1P2/4P1P1/5K1P/2B1N3 w - - 4 34",
+     "moves": "Qxc8+ Kh7 Qb7 Bxe1+ Kxe1 Qa5+ Kd1 Qa2 Qxf7 Qf2"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_motif",
+    "args": {
+     "fen": "2r3k1/p4pp1/Qq2p2p/b1Np4/2nP1P2/4P1P1/5K1P/2B1N3 w - - 4 34",
+     "squares": "c8",
+     "moves": "",
+     "motif": "hanging"
+    }
+   },
+   {
+    "index": 6,
+    "name": "check_motif",
+    "args": {
+     "fen": "2r3k1/p4pp1/Qq2p2p/b1Np4/2nP1P2/4P1P1/5K1P/2B1N3 w - - 4 34",
+     "squares": "a6",
+     "motif": "hanging",
+     "moves": ""
+    }
+   },
+   {
+    "index": 7,
+    "name": "check_motif",
+    "args": {
+     "fen": "2r3k1/p4pp1/Qq2p2p/b1Np4/2nP1P2/4P1P1/5K1P/2B1N3 w - - 4 34",
+     "moves": "",
+     "motif": "hanging",
+     "squares": "a5"
+    }
+   },
+   {
+    "index": 8,
+    "name": "check_motif",
+    "args": {
+     "moves": "Qxc8+ Kh7 Qb7 Bxe1+ Kxe1 Qa5+ Kd1 Qa2 Qxf7",
+     "squares": "e6",
+     "fen": "2r3k1/p4pp1/Qq2p2p/b1Np4/2nP1P2/4P1P1/5K1P/2B1N3 w - - 4 34",
+     "motif": "hanging"
+    }
+   },
+   {
+    "index": 9,
+    "name": "check_motif",
+    "args": {
+     "fen": "2r3k1/p4pp1/Qq2p2p/b1Np4/2nP1P2/4P1P1/5K1P/2B1N3 w - - 4 34",
+     "motif": "hanging",
+     "squares": "c1",
+     "moves": "Qxc8+ Kh7 Qb7 Bxe1+ Kxe1 Qa5+ Kd1 Qa2 Qxf7 Qf2"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_170743_puzzles-hard10",
+  "id": "002e5",
+  "fen": "r2q2k1/pp1n2bp/3P2b1/6N1/6Q1/P3P3/6P1/4K2R w K - 2 22",
+  "line": "22. Qc4+ Kh8 23. Rxh7+ Bxh7 24. Nf7+ Kg8 25. Nxd8+ Kh8 26. Nf7+ Kg8 *\n\nPosition where the line was cut off, still sharp: r5k1/pp1n1Nbb/3P4/8/2Q5/P3P3/6P1/4K3 w - - 3 27 — evaluation +4.73",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_motif",
+    "args": {
+     "motif": "fork",
+     "squares": "f7>g8-d8",
+     "fen": "r2q2k1/pp1n2bp/3P2b1/6N1/6Q1/P3P3/6P1/4K2R w K - 2 22",
+     "moves": "Qc4+ Kh8 Rxh7+ Bxh7 Nf7+ Kg8"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Nf7; Black: Kg8, Qd8",
+     "moves": "Qc4+ Kh8 Rxh7+ Bxh7",
+     "fen": "r2q2k1/pp1n2bp/3P2b1/6N1/6Q1/P3P3/6P1/4K2R w K - 2 22"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_board",
+    "args": {
+     "fen": "r2q2k1/pp1n2bp/3P2b1/6N1/6Q1/P3P3/6P1/4K2R w K - 2 22",
+     "moves": "Qc4+ Kh8 Rxh7+ Bxh7 Nf7+",
+     "claims": "White: Nf7; Black: Kg8, Qd8"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_board",
+    "args": {
+     "moves": "Qc4+ Kh8 Rxh7+ Bxh7 Nf7+",
+     "claims": "White: Nf7; Black: Kh8, Qd8",
+     "fen": "r2q2k1/pp1n2bp/3P2b1/6N1/6Q1/P3P3/6P1/4K2R w K - 2 22"
+    }
+   },
+   {
+    "index": 6,
+    "name": "check_motif",
+    "args": {
+     "moves": "Qc4+ Kh8 Rxh7+ Bxh7",
+     "motif": "fork",
+     "squares": "f7>h8-d8",
+     "fen": "r2q2k1/pp1n2bp/3P2b1/6N1/6Q1/P3P3/6P1/4K2R w K - 2 22"
+    }
+   },
+   {
+    "index": 7,
+    "name": "check_motif",
+    "args": {
+     "squares": "f7>h8-d8",
+     "motif": "fork",
+     "moves": "Qc4+ Kh8 Rxh7+ Bxh7 Nf7+",
+     "fen": "r2q2k1/pp1n2bp/3P2b1/6N1/6Q1/P3P3/6P1/4K2R w K - 2 22"
+    }
+   },
+   {
+    "index": 8,
+    "name": "check_motif",
+    "args": {
+     "motif": "discovered_check",
+     "fen": "r2q2k1/pp1n2bp/3P2b1/6N1/6Q1/P3P3/6P1/4K2R w K - 2 22",
+     "squares": "Nxd8+",
+     "moves": "Qc4+ Kh8 Rxh7+ Bxh7 Nf7+ Kg8"
+    }
+   },
+   {
+    "index": 9,
+    "name": "check_board",
+    "args": {
+     "moves": "Qc4+ Kh8 Rxh7+ Bxh7 Nf7+ Kg8 Nxd8+ Kh8 Nf7+ Kg8",
+     "claims": "White: Qc4, Nf7, Pd6, Pe3, Pg2, Pa3, Ke1; Black: Ra8, Nd7, Bg7, Bh7, Pa7, Pb7, Kg8",
+     "fen": "r2q2k1/pp1n2bp/3P2b1/6N1/6Q1/P3P3/6P1/4K2R w K - 2 22"
+    }
+   },
+   {
+    "index": 10,
+    "name": "check_motif",
+    "args": {
+     "fen": "r5k1/pp1n1Nbb/3P4/8/2Q5/P3P3/6P1/4K3 w - - 3 27",
+     "squares": "Nh6+",
+     "motif": "double_check",
+     "moves": "Nh6+"
+    }
+   },
+   {
+    "index": 11,
+    "name": "check_motif",
+    "args": {
+     "motif": "double_check",
+     "moves": "Qc4+ Kh8 Rxh7+ Bxh7 Nf7+ Kg8 Nxd8+ Kh8 Nf7+ Kg8",
+     "fen": "r2q2k1/pp1n2bp/3P2b1/6N1/6Q1/P3P3/6P1/4K2R w K - 2 22",
+     "squares": "Nh6+"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_170743_puzzles-hard10",
+  "id": "002e8",
+  "fen": "3rnrk1/1b3pp1/4pb2/p3q3/1p1N4/3B2R1/PPPQN2P/1K4R1 w - - 2 24",
+  "line": "24. Qh6 Be4 25. Rh3 g6 26. Qh7# *\n\nFinal position: 3rnrk1/5p1Q/4pbp1/p3q3/1p1Nb3/3B3R/PPP1N2P/1K4R1 b - - 1 26 — evaluation checkmate",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_board",
+    "args": {
+     "moves": "",
+     "fen": "3rnrk1/1b3pp1/4pb2/p3q3/1p1N4/3B2R1/PPPQN2P/1K4R1 w - - 2 24",
+     "claims": "White: Qh6, Rg3, Rg1, Nd4, Ne2, Bd3, Kb1, Pa2, Pb2, Pc2, Ph2; Black: Kg8, Qe5, Rd8, Rf8, Ne8, Bb7, Bf6, Pa5, Pb4, Pe6, Pf7, Pg7"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_board",
+    "args": {
+     "moves": "",
+     "claims": "White: Qd2, Rg3, Rg1, Nd4, Ne2, Bd3, Kb1, Pa2, Pb2, Pc2, Ph2; Black: Kg8, Qe5, Rd8, Rf8, Ne8, Bb7, Bf6, Pa5, Pb4, Pe6, Pf7, Pg7",
+     "fen": "3rnrk1/1b3pp1/4pb2/p3q3/1p1N4/3B2R1/PPPQN2P/1K4R1 w - - 2 24"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_motif",
+    "args": {
+     "squares": "g1>g3",
+     "motif": "battery",
+     "fen": "3rnrk1/1b3pp1/4pb2/p3q3/1p1N4/3B2R1/PPPQN2P/1K4R1 w - - 2 24"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_motif",
+    "args": {
+     "squares": "g3>g7>g8",
+     "motif": "pin",
+     "fen": "3rnrk1/1b3pp1/4pb2/p3q3/1p1N4/3B2R1/PPPQN2P/1K4R1 w - - 2 24"
+    }
+   },
+   {
+    "index": 6,
+    "name": "check_board",
+    "args": {
+     "moves": "Qh6 Be4",
+     "claims": "White: Qh6, Rg3, Rg1, Nd4, Ne2, Bd3, Kb1, Pa2, Pb2, Pc2, Ph2; Black: Kg8, Qe5, Rd8, Rf8, Ne8, Be4, Bf6, Pa5, Pb4, Pe6, Pf7, Pg7",
+     "fen": "3rnrk1/1b3pp1/4pb2/p3q3/1p1N4/3B2R1/PPPQN2P/1K4R1 w - - 2 24"
+    }
+   },
+   {
+    "index": 7,
+    "name": "check_board",
+    "args": {
+     "fen": "3rnrk1/1b3pp1/4pb2/p3q3/1p1N4/3B2R1/PPPQN2P/1K4R1 w - - 2 24",
+     "claims": "White: Qh6, Rh3, Rg1, Nd4, Ne2, Bd3, Kb1, Pa2, Pb2, Pc2, Ph2; Black: Kg8, Qe5, Rd8, Rf8, Ne8, Be4, Bf6, Pa5, Pb4, Pe6, Pf7, Pg7",
+     "moves": "Qh6 Be4 Rh3"
+    }
+   },
+   {
+    "index": 8,
+    "name": "check_motif",
+    "args": {
+     "motif": "battery",
+     "moves": "Qh6 Be4 Rh3",
+     "fen": "3rnrk1/1b3pp1/4pb2/p3q3/1p1N4/3B2R1/PPPQN2P/1K4R1 w - - 2 24",
+     "squares": "h3>h6"
+    }
+   },
+   {
+    "index": 9,
+    "name": "check_board",
+    "args": {
+     "fen": "3rnrk1/1b3pp1/4pb2/p3q3/1p1N4/3B2R1/PPPQN2P/1K4R1 w - - 2 24",
+     "claims": "White: Qh6, Rh3, Rg1, Nd4, Ne2, Bd3, Kb1, Pa2, Pb2, Pc2, Ph2; Black: Kg8, Qe5, Rd8, Rf8, Ne8, Be4, Bf6, Pa5, Pb4, Pe6, Pf7, Pg6",
+     "moves": "Qh6 Be4 Rh3 g6"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_170743_puzzles-hard10",
+  "id": "002mG",
+  "fen": "5r1k/B1p3pp/2Qb1p2/3Pq3/P6P/8/2P2K2/3R1R2 b - - 2 36",
+  "line": "36... Re8 37. Qxe8+ ( 37. Rde1 Qg3# ) 37... Qxe8 38. Be3 ( 38. Rb1 c5 39. Rfe1\nQxa4 ) 38... Qxa4 39. Rd4 Qxc2+ 40. Kf3 Qf5+ 41. Ke2 *\n\nPosition where the line was cut off, still sharp: 7k/2p3pp/3b1p2/3P1q2/3R3P/4B3/4K3/5R2 b - - 3 41 — evaluation -4.12\nFinal position of the Rde1 line: 4r2k/B1p3pp/2Qb1p2/3P4/P6P/6q1/2P2K2/4RR2 w - - 5 38 — evaluation checkmate\nFinal position of the Rb1 line: 7k/B5pp/3b1p2/2pP4/q6P/8/2P2K2/1R2R3 w - - 0 40 — evaluation -2.62",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_motif",
+    "args": {
+     "motif": "hanging",
+     "fen": "5r1k/B1p3pp/2Qb1p2/3Pq3/P6P/8/2P2K2/3R1R2 b - - 2 36",
+     "squares": "e8",
+     "moves": "Re8"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Be3, Rd4, Rf1, Pa4, Ph4, Pc2, Kf3, Pd5; Black: Qe8, Bd6, Pc7, Pg7, Ph7, Pf6, Kh8",
+     "moves": "Re8 Qxe8+ Qxe8 Be3 Qxa4 Rd4 Qxc2+ Kf3",
+     "fen": "5r1k/B1p3pp/2Qb1p2/3Pq3/P6P/8/2P2K2/3R1R2 b - - 2 36"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_board",
+    "args": {
+     "moves": "Re8 Qxe8+ Qxe8 Be3 Qxa4 Rd4 Qxc2+ Kf3",
+     "fen": "5r1k/B1p3pp/2Qb1p2/3Pq3/P6P/8/2P2K2/3R1R2 b - - 2 36",
+     "claims": "White: Be3, Rd4, Rf1, Ph4, Pd5, Kf3; Black: Qc2, Bd6, Pc7, Pg7, Ph7, Pf6, Kh8"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_board",
+    "args": {
+     "fen": "5r1k/B1p3pp/2Qb1p2/3Pq3/P6P/8/2P2K2/3R1R2 b - - 2 36",
+     "claims": "White: Kf2, Re1, Rf1, Ba7, Qc6, Pd5, Pa4, Ph4, Pc2; Black: Qg3, Re8, Bd6, Pc7, Pg7, Ph7, Pf6, Kh8; checkmate",
+     "moves": "Re8 Rde1 Qg3#"
+    }
+   },
+   {
+    "index": 6,
+    "name": "check_board",
+    "args": {
+     "fen": "5r1k/B1p3pp/2Qb1p2/3Pq3/P6P/8/2P2K2/3R1R2 b - - 2 36",
+     "claims": "White: Rb1, Re1, Ba7, Pd5, Ph4, Pc2, Kf2; Black: Qa4, Bd6, Pc5, Pg7, Ph7, Pf6, Kh8",
+     "moves": "Re8 Qxe8+ Qxe8 38. Rb1 c5 39. Rfe1 Qxa4"
+    }
+   },
+   {
+    "index": 7,
+    "name": "check_motif",
+    "args": {
+     "squares": "e3",
+     "moves": "Re8 37. a5 Qg3+ 38. Ke2 Rxe3+",
+     "motif": "hanging",
+     "fen": "5r1k/B1p3pp/2Qb1p2/3Pq3/P6P/8/2P2K2/3R1R2 b - - 2 36"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_170743_puzzles-hard10",
+  "id": "00347",
+  "fen": "8/2p5/8/2pPk2p/8/3K3P/6P1/8 b - - 2 42",
+  "line": "42... h4 43. Kc4 Kd6 44. g4 hxg3 45. h4 g2 46. h5 g1=Q 47. h6 *\n\nPosition where the line was cut off, still sharp: 8/2p5/3k3P/2pP4/2K5/8/8/6q1 b - - 0 47 — evaluation -7.69",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_board",
+    "args": {
+     "moves": "h4 Kc4 Kd6 g4 hxg3",
+     "claims": "White: Kc4, d5, h3; Black: Kd6, c7, c5, g3; white to move",
+     "fen": "8/2p5/8/2pPk2p/8/3K3P/6P1/8 b - - 2 42"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_board",
+    "args": {
+     "moves": "h4 Kc4 Kd6 g4 hxg3 h4 g2 h5 g1=Q h6",
+     "claims": "White: Kc4, d5, h6; Black: Kd6, c7, c5, Qg1; black to move",
+     "fen": "8/2p5/8/2pPk2p/8/3K3P/6P1/8 b - - 2 42"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_motif",
+    "args": {
+     "squares": "d4>c4-d5",
+     "fen": "8/2p5/3k3P/2pP4/2K5/8/8/6q1 b - - 0 47",
+     "motif": "fork"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_motif",
+    "args": {
+     "squares": "d4>c4-d5",
+     "motif": "fork",
+     "fen": "8/2p5/8/2pPk2p/8/3K3P/6P1/8 b - - 2 42",
+     "moves": "h4 Kc4 Kd6 g4 hxg3 h4 g2 h5 g1=Q h6 Qd4+"
+    }
+   },
+   {
+    "index": 6,
+    "name": "check_motif",
+    "args": {
+     "fen": "8/2p5/8/2pPk2p/8/3K3P/6P1/8 b - - 2 42",
+     "squares": "d5",
+     "motif": "hanging"
+    }
+   },
+   {
+    "index": 7,
+    "name": "check_board",
+    "args": {
+     "fen": "8/2p5/8/2pPk2p/8/3K3P/6P1/8 b - - 2 42",
+     "moves": "Kxd5 g4 hxg4 hxg4 Ke5 Kc4 Kf4 Kxc5 Kxg4 Kc6",
+     "claims": "White: Kc6; Black: c7, Kf4; white to move"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_170743_smoke",
+  "id": "N7XFOnPO_59",
+  "fen": "4r1k1/pb4pQ/1p3qB1/2n5/8/P1p2P2/1P4PP/5R1K b - - 3 30",
+  "line": "30... Kf8 31. Qh8+ Ke7 32. Qxe8+ Kd6 33. Rd1+ Kc7 34. bxc3 Bxf3 35. Rf1 *\n\nPosition where the line was cut off, still sharp: 4Q3/p1k3p1/1p3qB1/2n5/8/P1P2b2/6PP/5R1K b - - 1 35 — evaluation +5.20",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_motif",
+    "args": {
+     "squares": "f1>f3>f6",
+     "motif": "pin",
+     "fen": "4Q3/p1k3p1/1p3qB1/2n5/8/P1P2b2/6PP/5R1K b - - 1 35"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_motif",
+    "args": {
+     "moves": "Kf8 Qh8+ Ke7 Qxe8+ Kd6 Rd1+ Kc7 bxc3 Bxf3 Rf1",
+     "fen": "4r1k1/pb4pQ/1p3qB1/2n5/8/P1p2P2/1P4PP/5R1K b - - 3 30",
+     "motif": "pin",
+     "squares": "f1>f3>f6"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Qe8, Rg1, Pg2; Black: Kc7, Bf3, Qf6",
+     "fen": "4r1k1/pb4pQ/1p3qB1/2n5/8/P1p2P2/1P4PP/5R1K b - - 3 30",
+     "moves": "Kf8 Qh8+ Ke7 Qxe8+ Kd6 Rd1+ Kc7 bxc3 Bxf3 Rf1"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Qe8, Rf1, Pg2, Ph2; Black: Kc7, Bf3, Qf6",
+     "fen": "4r1k1/pb4pQ/1p3qB1/2n5/8/P1p2P2/1P4PP/5R1K b - - 3 30",
+     "moves": "Kf8 Qh8+ Ke7 Qxe8+ Kd6 Rd1+ Kc7 bxc3 Bxf3 Rf1"
+    }
+   },
+   {
+    "index": 6,
+    "name": "check_motif",
+    "args": {
+     "motif": "hanging",
+     "fen": "4r1k1/pb4pQ/1p3qB1/2n5/8/P1p2P2/1P4PP/5R1K b - - 3 30",
+     "squares": "e8",
+     "moves": "Kf8"
+    }
+   },
+   {
+    "index": 7,
+    "name": "check_motif",
+    "args": {
+     "motif": "hanging",
+     "squares": "f3",
+     "moves": "Kf8 Qh8+ Ke7 Qxe8+ Kd6 Rd1+ Kc7 bxc3 Bxf3 Rf1",
+     "fen": "4r1k1/pb4pQ/1p3qB1/2n5/8/P1p2P2/1P4PP/5R1K b - - 3 30"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_170743_smoke",
+  "id": "CPugnPNA_63",
+  "fen": "3r2k1/5p2/7p/3p4/3Pn3/1P2q1PP/6P1/2QR3K b - - 4 32",
+  "line": "After Nf2+:\n32... Nf2+ 33. Kh2 Nxd1 34. Qxd1 Rd6 *\n\nFinal position: 6k1/5p2/3r3p/3p4/3P4/1P2q1PP/6PK/3Q4 w - - 1 35 — evaluation -4.53\n\nAfter Qxc1, the other playable move:\n32... Qxc1 33. Rxc1 Nxg3+ 34. Kh2 Nf5 *\n\nFinal position: 3r2k1/5p2/7p/3p1n2/3P4/1P5P/6PK/2R5 w - - 2 35 — evaluation -4.45",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_motif",
+    "args": {
+     "motif": "fork",
+     "fen": "3r2k1/5p2/7p/3p4/3Pn3/1P2q1PP/6P1/2QR3K b - - 4 32",
+     "squares": "f2>h1-d1"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_motif",
+    "args": {
+     "squares": "f2>h1-d1",
+     "fen": "3r2k1/5p2/7p/3p4/3Pn3/1P2q1PP/6P1/2QR3K b - - 4 32",
+     "moves": "Nf2+",
+     "motif": "fork"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_board",
+    "args": {
+     "fen": "3r2k1/5p2/7p/3p4/3Pn3/1P2q1PP/6P1/2QR3K b - - 4 32",
+     "moves": "Qxc1 Rxc1 Nxg3+ Kh2 Nf5",
+     "claims": "White: Kh2, Rc1, Pd4, Pb3, Pg2, Ph3; Black: Rd8, Nf5, Pd5, Pf7, Ph6, Kg8"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_board",
+    "args": {
+     "moves": "Qxc1 Rxc1 Nxg3+",
+     "fen": "3r2k1/5p2/7p/3p4/3Pn3/1P2q1PP/6P1/2QR3K b - - 4 32",
+     "claims": "White: Kh1, Rc1, Pd4, Pb3, Pg2, Ph3; Black: Rd8, Ng3, Pd5, Pf7, Ph6, Kg8; check"
+    }
+   },
+   {
+    "index": 6,
+    "name": "check_board",
+    "args": {
+     "fen": "3r2k1/5p2/7p/3p4/3Pn3/1P2q1PP/6P1/2QR3K b - - 4 32",
+     "claims": "White: Qd1, Kh2, Pb3, Pd4, Pg3, Ph3, Pg2; Black: Qe3, Rd6, Pf7, Ph6, Kg8",
+     "moves": "Nf2+ Kh2 Nxd1 Qxd1 Rd6"
+    }
+   },
+   {
+    "index": 7,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Kh2, Qc1, Rd1, Pb3, Pd4, Pg3, Ph3, Pg2; Black: Qe3, Nd1, Rd8, Pf7, Ph6, Kg8",
+     "fen": "3r2k1/5p2/7p/3p4/3Pn3/1P2q1PP/6P1/2QR3K b - - 4 32",
+     "moves": "Nf2+ Kh2 Nxd1"
+    }
+   },
+   {
+    "index": 8,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Kh2, Qc1, Rd1, Pb3, Pd4, Pg3, Ph3, Pg2; Black: Qe3, Nd1, Rd8, Pf7, Ph6, Kg8",
+     "fen": "3r2k1/5p2/7p/3p4/3Pn3/1P2q1PP/6P1/2QR3K b - - 4 32",
+     "moves": "Nf2+ Kh2"
+    }
+   },
+   {
+    "index": 9,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Kh2, Qc1, Rd1, Pb3, Pd4, Pg3, Ph3, Pg2; Black: Qe3, Nf2, Rd8, Pf7, Ph6, Kg8",
+     "moves": "Nf2+ Kh2",
+     "fen": "3r2k1/5p2/7p/3p4/3Pn3/1P2q1PP/6P1/2QR3K b - - 4 32"
+    }
+   },
+   {
+    "index": 10,
+    "name": "check_motif",
+    "args": {
+     "motif": "hanging",
+     "squares": "d1",
+     "moves": "Nf2+ Kh2",
+     "fen": "3r2k1/5p2/7p/3p4/3Pn3/1P2q1PP/6P1/2QR3K b - - 4 32"
+    }
+   },
+   {
+    "index": 11,
+    "name": "check_motif",
+    "args": {
+     "fen": "3r2k1/5p2/7p/3p4/3Pn3/1P2q1PP/6P1/2QR3K b - - 4 32",
+     "motif": "hanging",
+     "squares": "e3"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_170743_smoke",
+  "id": "UMBlXuHl_15",
+  "fen": "r3kb1r/ppqn1ppp/2p1pn2/3p1b2/2PP4/1QN1PN2/PP2BPPP/R1B2RK1 b kq - 5 8",
+  "line": "After h6:\n8... h6 9. Bd2 Bd6 10. Rfc1 Qb8 *\n\nFinal position: rq2k2r/pp1n1pp1/2pbpn1p/3p1b2/2PP4/1QN1PN2/PP1BBPPP/R1R3K1 w kq - 4 11 — evaluation -0.30\n\nAfter Bd6, the other playable move:\n8... Bd6 9. Bd2 h6 10. Rfc1 Qb8 11. h3 *\n\nFinal position: rq2k2r/pp1n1pp1/2pbpn1p/3p1b2/2PP4/1QN1PN1P/PP1BBPP1/R1R3K1 b kq - 0 11 — evaluation -0.26",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Qb3, Nc3, Be2, Nf3, Ra1, Rf1, Bc1, Pa2, Pb2, Pc4, Pd4, Pe3, Pf2, Pg2, Ph2; Black: Qc7, Nd7, Bf5, Nf6, Bf8, Ra8, Rh8, Pa7, Pb7, Pc6, Pd5, Pe6, Pf7, Pg7, Ph7",
+     "moves": "",
+     "fen": "r3kb1r/ppqn1ppp/2p1pn2/3p1b2/2PP4/1QN1PN2/PP2BPPP/R1B2RK1 b kq - 5 8"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_board",
+    "args": {
+     "moves": "h6 Bd2 Bd6 Rfc1 Qb8",
+     "claims": "White: Bd2, Rc1, Qb3, Nc3, Nf3, Be2, Ra1, Pa2, Pb2, Pc4, Pd4, Pe3, Pf2, Pg2, Ph2; Black: Qb8, Bd6, Bf5, Nd7, Nf6, Ra8, Rh8, Pa7, Pb7, Pc6, Pd5, Pe6, Pf7, Pg7, Ph6",
+     "fen": "r3kb1r/ppqn1ppp/2p1pn2/3p1b2/2PP4/1QN1PN2/PP2BPPP/R1B2RK1 b kq - 5 8"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Bd2, Qb3, Nc3, Nf3, Be2, Ra1, Rf1, Pa2, Pb2, Pc4, Pd4, Pe3, Pf2, Pg2, Ph2; Black: Qc7, Nd7, Bf5, Nf6, Bf8, Ra8, Rh8, Pa7, Pb7, Pc6, Pd5, Pe6, Pf7, Pg7, Ph6",
+     "fen": "r3kb1r/ppqn1ppp/2p1pn2/3p1b2/2PP4/1QN1PN2/PP2BPPP/R1B2RK1 b kq - 5 8",
+     "moves": "h6 Bd2"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Bd2, Qb3, Nc3, Nf3, Be2, Ra1, Rf1, Pa2, Pb2, Pc4, Pd4, Pe3, Pf2, Pg2, Ph2; Black: Qc7, Nd7, Bf5, Nf6, Bd6, Ra8, Rh8, Pa7, Pb7, Pc6, Pd5, Pe6, Pf7, Pg7, Ph6",
+     "moves": "h6 Bd2 Bd6",
+     "fen": "r3kb1r/ppqn1ppp/2p1pn2/3p1b2/2PP4/1QN1PN2/PP2BPPP/R1B2RK1 b kq - 5 8"
+    }
+   },
+   {
+    "index": 6,
+    "name": "check_motif",
+    "args": {
+     "fen": "r3kb1r/ppqn1ppp/2p1pn2/3p1b2/2PP4/1QN1PN2/PP2BPPP/R1B2RK1 b kq - 5 8",
+     "squares": "b7",
+     "motif": "hanging"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_170743_smoke",
+  "id": "YRppvvrC_26",
+  "fen": "r1bq1rk1/p3b1pp/n1p5/1p1pp3/3P4/1PP3N1/P5PP/RNBQR1K1 w - - 0 14",
+  "line": "After Rxe5:\n14. Rxe5 Bd6 15. Re3 Qh4 16. Nd2 *\n\nFinal position: r1b2rk1/p5pp/n1pb4/1p1p4/3P3q/1PP1R1N1/P2N2PP/R1BQ2K1 b - - 4 16 — evaluation -1.19\n\nAfter dxe5, the other playable move:\n14. dxe5 Nc5 15. b4 Ne6 16. a4 *\n\nFinal position: r1bq1rk1/p3b1pp/2p1n3/1p1pP3/PP6/2P3N1/6PP/RNBQR1K1 b - - 0 16 — evaluation -1.45",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_motif",
+    "args": {
+     "fen": "r1bq1rk1/p3b1pp/n1p5/1p1pp3/3P4/1PP3N1/P5PP/RNBQR1K1 w - - 0 14",
+     "squares": "e5",
+     "motif": "hanging"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_board",
+    "args": {
+     "moves": "Rxe5 Bd6 Re3 Qh4 Nd2",
+     "fen": "r1bq1rk1/p3b1pp/n1p5/1p1pp3/3P4/1PP3N1/P5PP/RNBQR1K1 w - - 0 14",
+     "claims": "White: Re5, Pg2, Ph2, Nd2; Black: Bd6, Qh4, Na6, Pd5"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_board",
+    "args": {
+     "fen": "r1bq1rk1/p3b1pp/n1p5/1p1pp3/3P4/1PP3N1/P5PP/RNBQR1K1 w - - 0 14",
+     "claims": "White: Re5, Kg1, Pg2, Ph2, Nd1; Black: Bd6, Na6, Pd5, Pc6, Pb5, Pa7, Rf8, Kg8, Qd8, Bc8, Ra8",
+     "moves": "Rxe5 Bd6"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Re5, Kg1, Pg2, Ph2, Qd1; Black: Bd6, Na6, Pd5, Pc6, Pb5, Pa7, Rf8, Kg8, Qd8, Bc8, Ra8",
+     "fen": "r1bq1rk1/p3b1pp/n1p5/1p1pp3/3P4/1PP3N1/P5PP/RNBQR1K1 w - - 0 14",
+     "moves": "Rxe5 Bd6"
+    }
+   },
+   {
+    "index": 6,
+    "name": "check_board",
+    "args": {
+     "fen": "r1bq1rk1/p3b1pp/n1p5/1p1pp3/3P4/1PP3N1/P5PP/RNBQR1K1 w - - 0 14",
+     "moves": "Rxe5 Bd6 Re3 Qh4",
+     "claims": "White: Re3, Kg1, Pg2, Ph2, Qd1; Black: Qh4, Bd6, Na6, Pd5, Pc6, Pb5, Pa7, Rf8, Kg8, Bc8, Ra8"
+    }
+   },
+   {
+    "index": 7,
+    "name": "check_board",
+    "args": {
+     "moves": "dxe5 Nc5",
+     "fen": "r1bq1rk1/p3b1pp/n1p5/1p1pp3/3P4/1PP3N1/P5PP/RNBQR1K1 w - - 0 14",
+     "claims": "White: Pe5, Kg1, Pg2, Ph2, Qd1; Black: Nc5, Be7, Pd5, Pc6, Pb5, Pa7, Rf8, Kg8, Qd8, Bc8, Ra8"
+    }
+   },
+   {
+    "index": 8,
+    "name": "check_board",
+    "args": {
+     "moves": "",
+     "claims": "White: Nd2, Re3, Kg1, Pg2, Ph2, Qd1, Bc1, Ra1, Pb3, Pc3, Pd4, Pa2; Black: Qh4, Bd6, Na6, Pd5, Pc6, Pb5, Pa7, Rf8, Kg8, Bc8, Ra8",
+     "fen": "r1b2rk1/p5pp/n1pb4/1p1p4/3P3q/1PP1R1N1/P2N2PP/R1BQ2K1 b - - 4 16"
+    }
+   },
+   {
+    "index": 9,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Nd2, Re3, Kg1, Pg2, Ph2, Qd1, Bc1, Ra1, Pb3, Pc3, Pd4, Pa2; Black: Qh4, Bd6, Na6, Pd5, Pc6, Pb5, Pa7, Rf8, Kg8, Bc8, Ra8",
+     "fen": "r1b2rk1/p5pp/n1pb4/1p1p4/3P3q/1PP1R1N1/P2N2PP/R1BQ2K1 b - - 4 16",
+     "moves": ""
+    }
+   },
+   {
+    "index": 10,
+    "name": "check_board",
+    "args": {
+     "moves": "Rxe5 Bd6 Re3 Qh4 Nd2",
+     "claims": "White: Nd2, Re3, Kg1, Pg2, Ph2, Qd1, Bc1, Ra1, Pb3, Pc3, Pd4, Pa2; Black: Qh4, Bd6, Na6, Pd5, Pc6, Pb5, Pa7, Rf8, Kg8, Bc8, Ra8",
+     "fen": "r1bq1rk1/p3b1pp/n1p5/1p1pp3/3P4/1PP3N1/P5PP/RNBQR1K1 w - - 0 14"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_170743_smoke",
+  "id": "otloA8m1_75",
+  "fen": "8/8/6pk/3P4/1pP2P2/rP2R1P1/7P/6K1 b - - 2 38",
+  "line": "After Ra2:\n38... Ra2 39. Rd3 Kg7 40. d6 Ra1+ 41. Kg2 Ra2+ 42. Kf3 *\n\nFinal position: 8/6k1/3P2p1/8/1pP2P2/1P1R1KP1/r6P/8 b - - 4 42 — evaluation +5.97\n\nAfter Kg7, the other playable move:\n38... Kg7 39. d6 Ra1+ 40. Kf2 Rd1 *\n\nFinal position: 8/6k1/3P2p1/8/1pP2P2/1P2R1P1/5K1P/3r4 w - - 3 41 — evaluation +5.47",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_board",
+    "args": {
+     "fen": "8/8/6pk/3P4/1pP2P2/1p2R1P1/7P/6K1 b - - 2 38",
+     "claims": "White: Pd5, Pc4, Pf4, Pb3, Re3, Pg3, Ph2, Kg1; Black: Ra3, Pb4, Pg6, Kh6",
+     "moves": ""
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_motif",
+    "args": {
+     "squares": "b3",
+     "fen": "8/8/6pk/3P4/1pP2P2/rP2R1P1/7P/6K1 b - - 2 38",
+     "motif": "hanging"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Pd6, Rd3, Kf3, Pg3, Ph2, Pf4, Pc4, Pb3; Black: Ra2, Kg7, Pb4, Pg6",
+     "fen": "8/8/6pk/3P4/1pP2P2/rP2R1P1/7P/6K1 b - - 2 38",
+     "moves": "Ra2 Rd3 Kg7 d6 Ra1+ Kg2 Ra2+ Kf3"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_board",
+    "args": {
+     "moves": "Ra2 Rd3",
+     "claims": "White: Rd3, Pd5; Black: Ra2, Kg7",
+     "fen": "8/8/6pk/3P4/1pP2P2/rP2R1P1/7P/6K1 b - - 2 38"
+    }
+   },
+   {
+    "index": 6,
+    "name": "check_board",
+    "args": {
+     "fen": "8/8/6pk/3P4/1pP2P2/rP2R1P1/7P/6K1 b - - 2 38",
+     "moves": "Ra2 Rd3",
+     "claims": "White: Rd3, Pd5, Kg1; Black: Ra2, Kh6, Pg6, Pb4"
+    }
+   },
+   {
+    "index": 7,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Pd6, Re3, Kg1; Black: Kg7, Ra3, Pb4",
+     "moves": "Kg7 d6",
+     "fen": "8/8/6pk/3P4/1pP2P2/rP2R1P1/7P/6K1 b - - 2 38"
+    }
+   },
+   {
+    "index": 8,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Pd6, Kf2, Re3; Black: Rd1, Kg7, Pb4",
+     "fen": "8/8/6pk/3P4/1pP2P2/rP2R1P1/7P/6K1 b - - 2 38",
+     "moves": "Kg7 d6 Ra1+ Kf2 Rd1"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_170743_smoke",
+  "id": "lLUnJOh8_41",
+  "fen": "r7/ppp3bk/3pBqpp/3Pp3/5r2/3Q3P/PPP1RPP1/1R4K1 b - - 4 21",
+  "line": "After Rf8:\n21... Rf8 22. Rf1 e4 23. Rxe4 ( 23. Qc3 Qxc3 24. bxc3 ) 23... Rxf2 24. Rxf2\nQxf2+ 25. Kh1 Be5 26. Rxe5 *\n\nPosition where the line was cut off, still sharp: 5r2/ppp4k/3pB1pp/3PR3/8/3Q3P/PPP2qP1/7K b - - 0 26 — evaluation -4.53\nFinal position of the Qc3 line: 5r2/ppp3bk/3pB1pp/3P4/4pr2/2P4P/P1P1RPP1/5RK1 b - - 0 24 — evaluation -0.67\n\nAfter h5, the other playable move:\n21... h5 22. Rf1 Rf8 23. c3 c5 *\n\nFinal position: 5r2/pp4bk/3pBqp1/2pPp2p/5r2/2PQ3P/PP2RPP1/5RK1 w - c6 0 24 — evaluation -0.33",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_board",
+    "args": {
+     "moves": "",
+     "fen": "5r2/ppp4k/3pB1pp/3PR3/8/3Q3P/PPP2qP1/7K b - - 0 26",
+     "claims": "White: Qe6, Rd5, Pg2, Ph3, Pa2, Pb2, Pc2; Black: Rf8, Qf2, Kh7, Pa7, Pb7, Pc7, Pd6, Pg6, Ph6"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_board",
+    "args": {
+     "fen": "r7/ppp3bk/3pB1pp/3Pp3/5r2/3Q3P/PPP1RPP1/1R4K1 b - - 4 21",
+     "moves": "Rf8 Rf1 e4 Rxe4 Rxf2 Rxf2 Qxf2+ Kh1 Be5 Rxe5 dxe5",
+     "claims": "White: Kh1, Qd3, Re5, Pa2, Pb2, Pc2, Pg2, Ph3; Black: Kh7, Qf2, Rf8, Pa7, Pb7, Pc7, Pd6, Pg6, Ph6, Pe5"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_board",
+    "args": {
+     "moves": "",
+     "fen": "r7/ppp3bk/3pB1pp/3Pp3/5r2/3Q3P/PPP1RPP1/1R4K1 b - - 4 21",
+     "claims": "White: Kg1, Qd3, Be6, Re2, Rb1, Pa2, Pb2, Pc2, Pd5, Pf2, Pg2, Ph3; Black: Kh7, Qf6, Rf4, Ra8, Bg7, Pa7, Pb7, Pc7, Pd6, Pe5, Pg6, Ph6"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_motif",
+    "args": {
+     "moves": "Rf8 Rf1 e4 Rxe4 Rxf2",
+     "squares": "f2",
+     "motif": "hanging",
+     "fen": "r7/ppp3bk/3pB1pp/3Pp3/5r2/3Q3P/PPP1RPP1/1R4K1 b - - 4 21"
+    }
+   },
+   {
+    "index": 6,
+    "name": "check_motif",
+    "args": {
+     "squares": "f8>f4",
+     "motif": "battery",
+     "moves": "Rf8",
+     "fen": "r7/ppp3bk/3pB1pp/3Pp3/5r2/3Q3P/PPP1RPP1/1R4K1 b - - 4 21"
+    }
+   },
+   {
+    "index": 7,
+    "name": "check_motif",
+    "args": {
+     "moves": "",
+     "squares": "f6>f4",
+     "motif": "battery",
+     "fen": "r7/ppp3bk/3pB1pp/3Pp3/5r2/3Q3P/PPP1RPP1/1R4K1 b - - 4 21"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_170743_smoke",
+  "id": "uCU0XpqM_35",
+  "fen": "r4rk1/1ppn2p1/1pn1p1qp/4p3/4P3/2PP1NBP/PP1Q2PK/R4R2 b - - 5 18",
+  "line": "After Qh5:\n18... Qh5 19. a3 Ne7 20. d4 Ng6 *\n\nFinal position: r4rk1/1ppn2p1/1p2p1np/4p2q/3PP3/P1P2NBP/1P1Q2PK/R4R2 w - - 1 21 — evaluation +1.07\n\nAfter b5, the other playable move:\n18... b5 19. a3 Rad8 20. Qe3 Qh5 *\n\nFinal position: 3r1rk1/1ppn2p1/2n1p2p/1p2p2q/4P3/P1PPQNBP/1P4PK/R4R2 w - - 3 21 — evaluation +1.27",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Kh2, Qd2, Ra1, Rf1, Nf3, Bg3, Pa2, Pb2, Pc3, Pd3, Pe4, Pg2, Ph3; Black: Kg8, Qg6, Ra8, Rf8, Nc6, Nd7, Pa7, Pb7, Pb6, Pc7, Pe6, Pe5, Pg7, Ph6",
+     "moves": "",
+     "fen": "r4rk1/1ppn2p1/1pn1p1qp/4p3/4P3/2PP1NBP/PP1Q2PK/R4R2 b - - 5 18"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_board",
+    "args": {
+     "moves": "",
+     "fen": "r4rk1/1ppn2p1/1pn1p1qp/4p3/4P3/2PP1NBP/PP1Q2PK/R4R2 b - - 5 18",
+     "claims": "White: Kh2, Qd2, Ra1, Rf1, Nf3, Bg3, Pa2, Pb2, Pc3, Pd3, Pe4, Pg2, Ph3; Black: Kg8, Qg6, Ra8, Rf8, Nc6, Nd7, Pb7, Pc7, Pb6, Pe6, Pe5, Pg7, Ph6"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_board",
+    "args": {
+     "fen": "r4rk1/1ppn2p1/1pn1p1qp/4p3/4P3/2PP1NBP/PP1Q2PK/R4R2 b - - 5 18",
+     "moves": "Qh5 a3 Ne7 d4 Ng6",
+     "claims": "White: Kh2, Qd2, Ra1, Rf1, Nf3, Bg3, Pa3, Pb2, Pc3, Pd4, Pe4, Pg2, Ph3; Black: Kg8, Qh5, Ra8, Rf8, Ne7, Nd7, Pb7, Pc7, Pb6, Pe6, Pe5, Pg7, Ph6, Ng6"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_board",
+    "args": {
+     "moves": "Qh5 a3 Ne7",
+     "claims": "White: Kh2, Qd2, Ra1, Rf1, Nf3, Bg3, Pa3, Pb2, Pc3, Pd3, Pe4, Pg2, Ph3; Black: Kg8, Qh5, Ra8, Rf8, Ne7, Nd7, Pb7, Pc7, Pb6, Pe6, Pe5, Pg7, Ph6",
+     "fen": "r4rk1/1ppn2p1/1pn1p1qp/4p3/4P3/2PP1NBP/PP1Q2PK/R4R2 b - - 5 18"
+    }
+   },
+   {
+    "index": 6,
+    "name": "check_board",
+    "args": {
+     "fen": "r4rk1/1ppn2p1/1pn1p1qp/4p3/4P3/2PP1NBP/PP1Q2PK/R4R2 b - - 5 18",
+     "claims": "White: Kh2, Qd2, Ra1, Rf1, Nf3, Bg3, Pa3, Pb2, Pc3, Pd3, Pe4, Pg2, Ph3; Black: Kg8, Qh5, Ra8, Rf8, Nc6, Nd7, Pb7, Pc7, Pb6, Pe6, Pe5, Pg7, Ph6",
+     "moves": "Qh5 a3"
+    }
+   },
+   {
+    "index": 7,
+    "name": "check_motif",
+    "args": {
+     "moves": "",
+     "fen": "r4rk1/1ppn2p1/1pn1p1qp/4p3/4P3/2PP1NBP/PP1Q2PK/R4R2 b - - 5 18",
+     "squares": "e5",
+     "motif": "hanging"
+    }
+   },
+   {
+    "index": 8,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Kh2, Qe3, Ra1, Rf1, Nf3, Bg3, Pa3, Pb2, Pc3, Pd3, Pe4, Pg2, Ph3; Black: Kg8, Qg6, Rd8, Rf8, Nc6, Nd7, Pb5, Pc7, Pb6, Pe6, Pe5, Pg7, Ph6",
+     "fen": "r4rk1/1ppn2p1/1pn1p1qp/4p3/4P3/2PP1NBP/PP1Q2PK/R4R2 b - - 5 18",
+     "moves": "b5 a3 Rad8"
+    }
+   },
+   {
+    "index": 9,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Kh2, Qd2, Ra1, Rf1, Nf3, Bg3, Pa3, Pb2, Pc3, Pd3, Pe4, Pg2, Ph3; Black: Kg8, Qg6, Ra8, Rf8, Nc6, Nd7, Pb5, Pc7, Pb6, Pe6, Pe5, Pg7, Ph6",
+     "moves": "b5 a3",
+     "fen": "r4rk1/1ppn2p1/1pn1p1qp/4p3/4P3/2PP1NBP/PP1Q2PK/R4R2 b - - 5 18"
+    }
+   },
+   {
+    "index": 10,
+    "name": "check_board",
+    "args": {
+     "fen": "r4rk1/1ppn2p1/1pn1p1qp/4p3/4P3/2PP1NBP/PP1Q2PK/R4R2 b - - 5 18",
+     "claims": "White: Kh2, Qd2, Ra1, Rf1, Nf3, Bg3, Pa3, Pb2, Pc3, Pd3, Pe4, Pg2, Ph3; Black: Kg8, Qg6, Ra8, Rf8, Nc6, Nd7, Pb7, Pc7, Pb5, Pe6, Pe5, Pg7, Ph6",
+     "moves": "b5 a3"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_170743_smoke",
+  "id": "OHg1h2zh_12",
+  "fen": "rn1qkb1r/pQp1pppp/2b2n2/6N1/4p3/8/PPPP1PPP/RNB1KB1R w KQkq - 1 7",
+  "line": "7. Bb5 Bxb5 8. Qxb5+ Nbd7 9. Nc3 *\n\nFinal position: r2qkb1r/p1pnpppp/5n2/1Q4N1/4p3/2N5/PPPP1PPP/R1B1K2R b KQkq - 2 9 — evaluation +1.05",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_motif",
+    "args": {
+     "moves": "Bb5",
+     "fen": "rn1qkb1r/pQp1pppp/2b2n2/6N1/4p3/8/PPPP1PPP/RNB1KB1R w KQkq - 1 7",
+     "motif": "pin",
+     "squares": "b5>c6>e8"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_board",
+    "args": {
+     "fen": "rn1qkb1r/pQp1pppp/2b2n2/6N1/4p3/8/PPPP1PPP/RNB1KB1R w KQkq - 1 7",
+     "moves": "Bb5",
+     "claims": "White: Bb5, Qb7; Black: Bc6, Ke8; pin"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_motif",
+    "args": {
+     "squares": "e4",
+     "moves": "Bb5 Bxb5 Qxb5+ Nbd7 Nc3",
+     "fen": "rn1qkb1r/pQp1pppp/2b2n2/6N1/4p3/8/PPPP1PPP/RNB1KB1R w KQkq - 1 7",
+     "motif": "hanging"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_170743_smoke",
+  "id": "1UhgZtMA_71",
+  "fen": "4r1kr/1p3p2/5PP1/p1p3Q1/P2pq1P1/5R2/6K1/8 b - - 1 36",
+  "line": "After Qc2+:\n36... Qc2+ 37. Rf2 ( 37. Kg3 Qh2# ) 37... Qxg6 38. Qxg6+ fxg6 39. f7+ Kg7 40.\nfxe8=Q Rxe8 *\n\nFinal position: 4r3/1p4k1/6p1/p1p5/P2p2P1/8/5RK1/8 w - - 0 41 — evaluation -4.91\nFinal position of the Kg3 line: 4r1kr/1p3p2/5PP1/p1p3Q1/P2p2P1/5RK1/7q/8 w - - 4 38 — evaluation checkmate\n\nAfter Qe2+, the other playable move:\n36... Qe2+ 37. Rf2 Rh2+ 38. Kxh2 Qxf2+ 39. Kh3 Re3+ 40. Qxe3 dxe3 41. gxf7+ *\n\nPosition where the line was cut off, still sharp: 6k1/1p3P2/5P2/p1p5/P5P1/4p2K/5q2/8 b - - 0 41 — evaluation -11.29",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_motif",
+    "args": {
+     "motif": "pin",
+     "fen": "4r1kr/1p3p2/5PP1/p1p3Q1/P2pq1P1/5R2/6K1/8 b - - 1 36",
+     "squares": "e4>f3>g2"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_board",
+    "args": {
+     "moves": "Qc2+ Rf2 Qxg6 Qxg6+ fxg6 f7+ Kg7 fxe8=Q Rxe8",
+     "fen": "4r1kr/1p3p2/5PP1/p1p3Q1/P2pq1P1/5R2/6K1/8 b - - 1 36",
+     "claims": "White: Rf2, Kg2, Pg4, Pa4; Black: Re8, Kg7, Pg6, Pb7, Pc5, Pd4, Pa5"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Qg5, Rf2, Kg2, Pg6, Pf6, Pg4, Pa4; Black: Qg6, Re8, Rh8, Kg8, Pb7, Pc5, Pd4, Pa5, Pf7",
+     "fen": "4r1kr/1p3p2/5PP1/p1p3Q1/P2pq1P1/5R2/6K1/8 b - - 1 36",
+     "moves": "Qc2+ Rf2 Qxg6"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Qg5, Rf3, Kg2, Pg6, Pf6, Pg4, Pa4; Black: Qe4, Re8, Rh8, Kg8, Pb7, Pc5, Pd4, Pa5, Pf7",
+     "fen": "4r1kr/1p3p2/5PP1/p1p3Q1/P2pq1P1/5R2/6K1/8 b - - 1 36",
+     "moves": ""
+    }
+   },
+   {
+    "index": 6,
+    "name": "check_board",
+    "args": {
+     "moves": "Qc2+ Rf2",
+     "fen": "4r1kr/1p3p2/5PP1/p1p3Q1/P2pq1P1/5R2/6K1/8 b - - 1 36",
+     "claims": "White: Kg2, Rf2; Black: Qc2"
+    }
+   },
+   {
+    "index": 7,
+    "name": "check_motif",
+    "args": {
+     "fen": "4r1kr/1p3p2/5PP1/p1p3Q1/P2pq1P1/5R2/6K1/8 b - - 1 36",
+     "squares": "f7>g8-e8",
+     "moves": "Qc2+ Rf2 Qxg6 Qxg6+ fxg6",
+     "motif": "fork"
+    }
+   }
+  ]
+ },
+ {
+  "run": "20260814_170743_smoke",
+  "id": "IMkTMytu_21",
+  "fen": "r2q1rk1/pp1bppbp/3p1np1/8/3BP3/1BN2P2/PPPQ2PP/R3K2R b KQ - 0 11",
+  "line": "After b5:\n11... b5 12. h4 a5 13. a4 bxa4 14. Nxa4 *\n\nFinal position: r2q1rk1/3bppbp/3p1np1/p7/N2BP2P/1B3P2/1PPQ2P1/R3K2R b KQ - 0 14 — evaluation -0.06\n\nAfter e6, the other playable move:\n11... e6 12. O-O-O b5 13. Be3 ( 13. g4 b4 ) 13... a5 14. a4 bxa4 15. Nxa4 Bxa4\n16. Bxa4 *\n\nFinal position: r2q1rk1/5pbp/3ppnp1/p7/B3P3/4BP2/1PPQ2PP/2KR3R b - - 0 16 — evaluation -0.95\nFinal position of the g4 line: r2q1rk1/p2b1pbp/3ppnp1/8/1p1BP1P1/1BN2P2/PPPQ3P/2KR3R w - - 0 14 — evaluation +0.00",
+  "calls": [
+   {
+    "index": 2,
+    "name": "check_board",
+    "args": {
+     "fen": "r2q1rk1/pp1bppbp/3p1np1/8/3BP3/1BN2P2/PPPQ2PP/R3K2R b KQ - 0 11",
+     "moves": "",
+     "claims": "White: Ke1, Qd2, Ra1, Rh1, Bb3, Bd4, Nc3, Pa2, Pb2, Pc2, Pf3, Pg2, Ph2; Black: Kg8, Qd8, Ra8, Rf8, Bd7, Bg7, Nf6, Pa7, Pb7, Pd6, Pe7, Pf7, Pg6, Ph7"
+    }
+   },
+   {
+    "index": 3,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Ke1, Qd2, Ra1, Rh1, Bb3, Bd4, Na4, Pa2, Pb2, Pc2, Pf3, Pg2, Ph4; Black: Kg8, Qd8, Ra8, Rf8, Bd7, Bg7, Nf6, Pa5, Pd6, Pe7, Pf7, Pg6, Ph7",
+     "fen": "r2q1rk1/pp1bppbp/3p1np1/8/3BP3/1BN2P2/PPPQ2PP/R3K2R b KQ - 0 11",
+     "moves": "b5 h4 a5 a4 bxa4 Nxa4"
+    }
+   },
+   {
+    "index": 4,
+    "name": "check_board",
+    "args": {
+     "moves": "b5 h4 a5 a4",
+     "fen": "r2q1rk1/pp1bppbp/3p1np1/8/3BP3/1BN2P2/PPPQ2PP/R3K2R b KQ - 0 11",
+     "claims": "White: Ke1, Qd2, Ra1, Rh1, Bb3, Bd4, Nc3, Pa4, Pb2, Pc2, Pf3, Pg2, Ph4; Black: Kg8, Qd8, Ra8, Rf8, Bd7, Bg7, Nf6, Pa5, Pb5, Pd6, Pe7, Pf7, Pg6, Ph7"
+    }
+   },
+   {
+    "index": 5,
+    "name": "check_board",
+    "args": {
+     "claims": "White: Ke1, Qd2, Ra1, Rh1, Bb3, Bd4, Nc3, Pa2, Pb2, Pc2, Pf3, Pg2, Ph4; Black: Kg8, Qd8, Ra8, Rf8, Bd7, Bg7, Nf6, Pa7, Pb5, Pd6, Pe7, Pf7, Pg6, Ph7",
+     "moves": "b5 h4",
+     "fen": "r2q1rk1/pp1bppbp/3p1np1/8/3BP3/1BN2P2/PPPQ2PP/R3K2R b KQ - 0 11"
+    }
+   },
+   {
+    "index": 6,
+    "name": "check_board",
+    "args": {
+     "moves": "e6 O-O-O",
+     "claims": "White: Kc1, Qd2, Rd1, Rh1, Bb3, Bd4, Nc3, Pa2, Pb2, Pc2, Pf3, Pg2, Ph2; Black: Kg8, Qd8, Ra8, Rf8, Bd7, Bg7, Nf6, Pa7, Pb7, Pd6, Pe6, Pf7, Pg6, Ph7",
+     "fen": "r2q1rk1/pp1bppbp/3p1np1/8/3BP3/1BN2P2/PPPQ2PP/R3K2R b KQ - 0 11"
+    }
+   },
+   {
+    "index": 7,
+    "name": "check_motif",
+    "args": {
+     "squares": "d6",
+     "moves": "b5",
+     "motif": "hanging",
+     "fen": "r2q1rk1/pp1bppbp/3p1np1/8/3BP3/1BN2P2/PPPQ2PP/R3K2R b KQ - 0 11"
+    }
+   },
+   {
+    "index": 8,
+    "name": "check_motif",
+    "args": {
+     "fen": "r2q1rk1/pp1bppbp/3p1np1/8/3BP3/1BN2P2/PPPQ2PP/R3K2R b KQ - 0 11",
+     "squares": "d6",
+     "motif": "hanging",
+     "moves": "e6"
+    }
+   },
+   {
+    "index": 9,
+    "name": "check_motif",
+    "args": {
+     "moves": "e6 O-O-O b5 Be3",
+     "fen": "r2q1rk1/pp1bppbp/3p1np1/8/3BP3/1BN2P2/PPPQ2PP/R3K2R b KQ - 0 11",
+     "squares": "d6",
+     "motif": "hanging"
+    }
+   },
+   {
+    "index": 10,
+    "name": "check_motif",
+    "args": {
+     "fen": "r2q1rk1/pp1bppbp/3p1np1/8/3BP3/1BN2P2/PPPQ2PP/R3K2R b KQ - 0 11",
+     "moves": "e6 O-O-O",
+     "motif": "hanging",
+     "squares": "d6"
+    }
+   },
+   {
+    "index": 11,
+    "name": "check_motif",
+    "args": {
+     "motif": "hanging",
+     "squares": "b5",
+     "moves": "b5 h4",
+     "fen": "r2q1rk1/pp1bppbp/3p1np1/8/3BP3/1BN2P2/PPPQ2PP/R3K2R b KQ - 0 11"
+    }
+   }
+  ]
+ }
+]

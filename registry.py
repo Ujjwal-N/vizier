@@ -1,13 +1,17 @@
 """Local registry for derived position datasets.
 
-Each dataset is materialized from the immutable game dump by a reproducible spec
+Game datasets are materialized from the immutable game dump by a reproducible spec
 (filters + sampling + seed) and recorded in `registry.json` with tags and a note of the
-source games dump (partitions + shard count). Datasets can be listed, shown, and deleted.
+source games dump (partitions + shard count). Puzzle datasets come from the Lichess puzzle
+DB instead: rating/RD filters, no sampling spec and no seed, and a `puzzle_db` source.
+Both can be listed, shown, and deleted.
 
 Usage:
   registry.py create <name> --max-positions N [--min-elo N] [--max-elo N]
-      [--time-control 300+0] [--has-eval] [--per-game N]
+      [--time-control 300+0] [--has-eval] [--per-game N] [--ply-min N]
       [--max-games N] [--seed N] [--tags a,b]
+  registry.py create-puzzles <name> --max-positions N [--min-rating N]
+      [--max-rating N] [--max-rd N] [--tags a,b]
   registry.py list [--tag T]
   registry.py show <name>
   registry.py delete <name>
@@ -55,6 +59,32 @@ def iter_dataset(name: str, limit: int | None = None) -> Iterator[prepare.Positi
     yield from prepare.read_positions(str(_dataset_dir(name)), limit)
 
 
+def is_puzzle_dataset(rec: dict) -> bool:
+    """Whether a registry record is a puzzle dataset. Falls back to the presence of a
+    `puzzles.jsonl` so datasets predating the `puzzles` tag still classify correctly."""
+    if "puzzles" in (rec.get("tags") or []):
+        return True
+    return (_dataset_dir(str(rec["name"])) / "puzzles.jsonl").is_file()
+
+
+def datasets_by_type() -> tuple[list[str], list[str]]:
+    """(puzzle_dataset_names, position_dataset_names) from the registry."""
+    puzzles: list[str] = []
+    positions: list[str] = []
+    for rec in _load():
+        (puzzles if is_puzzle_dataset(rec) else positions).append(str(rec["name"]))
+    return puzzles, positions
+
+
+def puzzle_meta(name: str) -> dict[str, dict]:
+    """position_id -> `puzzles.jsonl` row (rating, themes, solution line) for a dataset."""
+    path = _dataset_dir(name) / "puzzles.jsonl"
+    if not path.is_file():
+        return {}
+    rows = (json.loads(line) for line in path.read_text().splitlines() if line.strip())
+    return {str(r["position_id"]): r for r in rows}
+
+
 def _parse_tags(tags: str | None) -> list[str]:
     return [t.strip() for t in tags.split(",") if t.strip()] if tags else []
 
@@ -69,8 +99,8 @@ def _source() -> dict:
 
 
 def _annotate(name: str) -> None:
-    """Run the maia/lc0/stockfish annotation pass on a freshly created dataset."""
-    print(f"Annotating engines (maia/lc0/stockfish) for '{name}' ...")
+    """Run the full engine annotation pass (engines.ALL_ENGINES) on a fresh dataset."""
+    print(f"Annotating engines ({'/'.join(engines.ALL_ENGINES)}) for '{name}' ...")
     engines.annotate_dataset(name, engines.ALL_ENGINES, limit=None, force=False)
 
 

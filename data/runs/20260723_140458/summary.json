@@ -13,6 +13,7 @@
   "model": "gemma-31b",
   "model_id": "gemma-4-31b-it",
   "provider": "gemini",
+  "prompt_style": "xml",
   "generation": {
     "max_tokens": null,
     "temp": 0.0,

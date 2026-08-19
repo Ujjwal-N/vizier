@@ -3,17 +3,23 @@
 Two distinct roles, kept separate:
 
   1. Move generation (independent) — each engine proposes its own moves for a FEN:
-       - sf_position:  Stockfish's search — position eval, NNUE static eval, WDL,
-                       best move, and its top moves (each with a search eval).
-       - maia_moves:   maia3-79m human policy at MAIA_ELO, no search.
+       - sf_position:  Stockfish's search — position eval, NNUE static eval, WDL, and its
+                       single best move. Per-move evals come from the grade column, not here.
+       - maia_moves:   maia3-79m human policy at a given Elo (MAIA_ELO by default), no search.
        - lc0_moves:    lc0 BT4 raw policy, no search.
        - sf_multipv_moves:  Stockfish's top-N moves at a shallow fixed depth (sf10/sf5/sf3),
                        a weak-search move ranking in the same class as maia/lc0 — a
                        generator, NOT a grader.
   2. Grading (one Stockfish pass) — grade_moves evaluates the position *after* each
      given move (White's perspective) and attaches that {cp, mate} to the move. It
-     grades the maia/lc0/sf10/sf5/sf3 moves in the dataset pass, and the model's candidate
-     moves during a run (via judge_candidates, called from evaluate.build_result).
+     grades the maia/lc0/sf10/sf5/sf3 moves in the dataset pass, and a run's candidate
+     moves afterwards (via ensure_candidate_grades, called by run/batch/generate/rescore once
+     the loop is done — `evaluate.build_result` deliberately does not grade).
+
+Stockfish handles are thread-local (`_sf_local`), so a worker pool and the viewer's threaded
+server each get their own and need no lock. maia is one shared model behind a lock; lc0 is one
+shared subprocess with *no* lock, safe only while its single caller stays serial — see
+`lc0_moves`.
 
 Dataset annotation is written to `data/positions/<name>/engines.jsonl` (one row per
 position); registry.py runs it automatically when a dataset is created. This module's
@@ -21,7 +27,7 @@ CLI re-runs / backfills it for existing datasets.
 
 Usage:
   uv run engines.py                      # all datasets (resumable)
-  uv run engines.py --dataset mini       # one dataset
+  uv run engines.py --dataset smoke      # one dataset
   uv run engines.py --engines maia,lc0   # subset of generators
   uv run engines.py --engines sf3        # backfill only a shallow-SF generator:
                                          #   reuses maia/lc0/sf/played untouched, generates
@@ -37,6 +43,7 @@ import json
 import os
 import re
 import shutil
+import threading
 from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
@@ -74,6 +81,20 @@ MAIA_ELO = 2600
 MAIA_MULTIPV = 5
 
 _maia_engine: "Maia3UCIEngine | None" = None
+# The one engine still shared between threads, so the one that still needs a lock. It guards the
+# model *and* the per-call state written onto it: `maia_moves` assigns `board`, the Elo fields
+# (the playout asks at more than one rating) and resets the history before reading the policy
+# back. Those assignments are the arguments, and they are global — interleave two callers and
+# one reads a policy computed for the other's position at the other's rating. Measured: with the
+# lock removed, 46 of 48 concurrent calls came back wrong or raised.
+#
+# Shared rather than per-thread like Stockfish, and not because it is slow to load (~1.0 s): it
+# does not parallelize. MPS is one command queue per process, separate processes still share one
+# GPU, and measured speedup peaks at 1.12x across threads / 1.32x across processes before going
+# negative, while each copy costs 301 MB. maia is ~14% of playout work (48% on puzzles, 11% on
+# game positions), so serializing it caps a playout-only pass near 7 workers — a bound that does
+# not carry to `generate.py`, where the API dominates (see `generate.USEFUL_WORKERS`).
+_MAIA_LOCK = threading.Lock()
 
 
 def _maia_get_engine() -> "Maia3UCIEngine":
@@ -101,13 +122,21 @@ def _maia_get_engine() -> "Maia3UCIEngine":
     return _maia_engine
 
 
-def maia_moves(fen: str) -> list[dict[str, object]]:
-    """maia3's top moves for `fen` at MAIA_ELO by policy, most-human-likely first."""
+def maia_moves(fen: str, elo: int = MAIA_ELO) -> list[dict[str, object]]:
+    """maia3's top moves for `fen` at `elo` by policy, most-human-likely first.
+
+    The rating is a pair of plain attributes on a shared loaded model (the engine's own
+    `setoption name Elo` does no more than assign them), so asking at a second rating costs
+    two assignments rather than another model — which is what makes a playout against a
+    weaker opponent as cheap as one against a stronger one."""
     board = chess.Board(fen)
-    engine = _maia_get_engine()
-    engine.board = board
-    engine._reset_history()
-    _, top_moves = engine.score_moves()
+    with _MAIA_LOCK:
+        engine = _maia_get_engine()
+        engine.self_elo = elo
+        engine.oppo_elo = elo
+        engine.board = board
+        engine._reset_history()
+        _, top_moves = engine.score_moves()
     return [
         {
             "rank": rank,
@@ -150,7 +179,12 @@ def _lc0_get_engine() -> "chess.engine.SimpleEngine":
 
 
 def lc0_moves(fen: str) -> list[dict[str, object]]:
-    """lc0's top moves for `fen` by raw policy (no search), most-likely first."""
+    """lc0's top moves for `fen` by raw policy (no search), most-likely first.
+
+    Single-threaded callers only. `_lc0_engine` is one shared subprocess with no lock, which is
+    safe today because the annotation pass is the only caller and it is serial. Calling this
+    from `generate.py`'s pool would interleave two conversations on one pipe — give lc0 the
+    per-thread treatment Stockfish has before doing that."""
     board = chess.Board(fen)
     scored: list[tuple[float, chess.Move]] = []
     engine = _lc0_get_engine()
@@ -188,19 +222,26 @@ def lc0_close() -> None:
 # set_turn_perspective(False); WDL stays side-to-move.
 STOCKFISH_DEPTH = 15
 
-_sf_engine: "Stockfish | None" = None
+# One engine per thread, not one per process. A Stockfish is a subprocess speaking UCI over a
+# single stdin/stdout pair, so two threads sharing one do not merely race on a number — one
+# reads the other's `bestmove`, the pipe is off by one from then on, and a reader can block
+# forever on output another thread already consumed. Giving each thread its own removes the
+# question instead of guarding it, and it is cheap: 194 ms to spawn against ~103 ms a search,
+# so ~4% of a tree. `Stockfish.__del__` sends `quit`, so a finished thread's engine does not
+# outlive it even if `sf_close` is missed.
+_sf_local = threading.local()
 
 
 def _sf_get_engine() -> "Stockfish":
-    global _sf_engine
-    if _sf_engine is None:
+    engine = getattr(_sf_local, "engine", None)
+    if engine is None:
         from stockfish import Stockfish
 
         path = _resolve_binary("stockfish", "VIZIER_STOCKFISH_BIN")
         engine = Stockfish(path=path, depth=STOCKFISH_DEPTH)
         engine.set_turn_perspective(False)  # report evals from White's perspective
-        _sf_engine = engine
-    return _sf_engine
+        _sf_local.engine = engine
+    return engine
 
 
 def _read_eval(engine: "Stockfish") -> dict[str, object]:
@@ -232,23 +273,31 @@ def sf_white_eval(board: chess.Board) -> dict[str, object]:
     return _sf_eval_at(_sf_get_engine(), board.fen())
 
 
-def sf_position(fen: str) -> dict[str, object]:
+def sf_position(fen: str, *, wdl: bool = True) -> dict[str, object]:
     """Stockfish's own analysis of `fen`: position eval, NNUE static eval, WDL, and its
     single best move (as `top`, a one-entry rank/san/uci list). Unlike maia/lc0 — the
     candidate *generators* that emit a top-5 policy ranking — Stockfish is the grader and
     best-move oracle, so it runs single-PV: one MultiPV=1 search yields both the best move
     and the position eval (the top-5 multi-PV search cost ~5x more and was never used —
     ACPL reads only the #1 move). Per-move evals are NOT here — every move's eval lives in
-    the position's grade column (`moves`, see annotate_position). All White's perspective."""
+    the position's grade column (`moves`, see annotate_position). All White's perspective.
+
+    `wdl=False` drops the win/draw/loss stats, and with them **about half the cost of this
+    call**: `get_wdl_stats` runs its own complete search at the same depth, measured at 585 ms
+    against 295 ms per position. The annotation pass wants the numbers (they are stored in the
+    sidecar), so the default keeps them; a caller that reads only the eval — playout.py walks a
+    whole line of these — should pass False and halve its engine time."""
     board = chess.Board(fen)
     engine = _sf_get_engine()
-    engine.send_ucinewgame_command()  # start from a cleared hash → reproducible sequence
+    engine.send_ucinewgame_command()  # cleared hash → reproducible sequence
     engine.set_fen_position(fen)
     static_eval = engine.get_static_eval()
-    try:
-        wdl_stm = engine.get_wdl_stats()
-    except Exception:
-        wdl_stm = None
+    wdl_stm = None
+    if wdl:
+        try:
+            wdl_stm = engine.get_wdl_stats()
+        except Exception:
+            wdl_stm = None
     tops = engine.get_top_moves(1)  # single-PV: best move + its eval in one search
     if tops:
         t0 = tops[0]
@@ -268,6 +317,35 @@ def sf_position(fen: str) -> dict[str, object]:
         "best_move": best_move,
         "top": top,
     }
+
+
+def sf_top_evals(fen: str, n: int) -> list[dict[str, object]]:
+    """The top `n` moves for `fen` with their evals, best first: [{uci, san, eval}].
+
+    One multi-PV search at the grading depth, against sf_multipv_moves' shallow-depth ranking.
+    Its only caller, `playout.top_moves`, wants the *ordering* and re-grades the moves itself: a
+    multi-PV eval is not comparable to a single-PV one (that docstring works through Qxa4 at
+    +1.95 under MultiPV=2 against ~+8 single-PV), so the `eval` returned here is read by nobody
+    and must not be used for a margin. n>1 costs more than the single-PV sf_position, so ask only when the answer will
+    be used."""
+    board = chess.Board(fen)
+    engine = _sf_get_engine()
+    engine.send_ucinewgame_command()  # cleared hash → reproducible sequence
+    engine.set_fen_position(fen)
+    tops = engine.get_top_moves(n)
+    out: list[dict[str, object]] = []
+    for t in tops:
+        if not t.get("Move"):
+            continue
+        move = chess.Move.from_uci(str(t["Move"]))
+        out.append(
+            {
+                "uci": move.uci(),
+                "san": board.san(move),
+                "eval": {"cp": t["Centipawn"], "mate": t["Mate"]},
+            }
+        )
+    return out
 
 
 def grade_moves(fen: str, ucis: Iterable[str]) -> dict[str, dict[str, object]]:
@@ -303,13 +381,21 @@ def ensure_graded(
 
 
 def sf_close() -> None:
-    global _sf_engine
-    if _sf_engine is not None:
+    """Close the **calling thread's** engines. A worker should call this on the way out; the
+    engines belonging to other threads are not this thread's to quit."""
+    engine = getattr(_sf_local, "engine", None)
+    if engine is not None:
         try:
-            _sf_engine.send_quit_command()
+            engine.send_quit_command()
         except Exception:
             pass
-        _sf_engine = None
+        _sf_local.engine = None
+    for multipv in getattr(_sf_local, "multipv", {}).values():
+        try:
+            multipv.send_quit_command()
+        except Exception:
+            pass
+    _sf_local.multipv = {}
 
 
 # --- Stockfish shallow-search multi-PV generators (same class as maia/lc0) ----
@@ -317,26 +403,27 @@ def sf_close() -> None:
 # top-N moves are a move ranking that sits alongside maia/lc0, NOT a grader. Per-move
 # evals still come from the depth-STOCKFISH_DEPTH grader (the moves get graded into the
 # same sf column as everything else), so a weak-Stockfish move and a maia/lc0/model move
-# proposing it read back one shared eval. Each depth gets its own engine keyed "sf<depth>".
+# proposing it read back one shared eval. Each depth gets its own engine, per thread.
 SF_MULTIPV_DEPTHS = (10, 5, 3)
 SF_MULTIPV_TOP_N = 5
 
-_sf_multipv_engines: "dict[int, Stockfish]" = {}
-
-
 def sf_multipv_key(depth: int) -> str:
+    """The sidecar *column* name for a depth — not an engine key; engines are keyed by int."""
     return f"sf{depth}"
 
 
 def _sf_multipv_engine(depth: int) -> "Stockfish":
-    engine = _sf_multipv_engines.get(depth)
+    # Per-thread for the same reason as the grader above, and keyed by depth within a thread.
+    engines: "dict[int, Stockfish]" = getattr(_sf_local, "multipv", None) or {}
+    _sf_local.multipv = engines
+    engine = engines.get(depth)
     if engine is None:
         from stockfish import Stockfish
 
         path = _resolve_binary("stockfish", "VIZIER_STOCKFISH_BIN")
         engine = Stockfish(path=path, depth=depth)
         engine.set_turn_perspective(False)  # report evals from White's perspective
-        _sf_multipv_engines[depth] = engine
+        engines[depth] = engine
     return engine
 
 
@@ -344,30 +431,24 @@ def sf_multipv_moves(fen: str, depth: int) -> list[dict[str, object]]:
     """Stockfish's top moves for `fen` at `depth` (multi-PV), strongest first. A candidate
     generator like maia/lc0: ranking only — per-move evals come from the grade column."""
     board = chess.Board(fen)
+    out: list[dict[str, object]] = []
     engine = _sf_multipv_engine(depth)
     engine.send_ucinewgame_command()  # cleared hash → reproducible sequence
     engine.set_fen_position(fen)
-    out: list[dict[str, object]] = []
-    for rank, top in enumerate(engine.get_top_moves(SF_MULTIPV_TOP_N), start=1):
+    tops = engine.get_top_moves(SF_MULTIPV_TOP_N)
+    for rank, top in enumerate(tops, start=1):
         move = chess.Move.from_uci(str(top["Move"]))
         out.append({"rank": rank, "san": board.san(move), "uci": move.uci()})
     return out
 
 
-def sf_multipv_close() -> None:
-    for engine in _sf_multipv_engines.values():
-        try:
-            engine.send_quit_command()
-        except Exception:
-            pass
-    _sf_multipv_engines.clear()
-
-
 def close_all() -> None:
+    """Shut everything this thread owns, plus the process-wide maia and lc0. For a process
+    shutting down — the CLIs, generate.py, viewer.py — never a worker, which wants `sf_close`
+    so it does not close the models its siblings share. (run.py calls neither.)"""
     maia_close()
     lc0_close()
     sf_close()
-    sf_multipv_close()
 
 
 # --- Dataset annotation ------------------------------------------------------
@@ -384,8 +465,8 @@ def annotate_position(
 ) -> dict[str, object]:
     """Annotate one position: each engine's proposed moves (rank/san/uci/policy — no
     evals), the human baseline (played move + Elo), and Stockfish's own analysis whose
-    `moves` field is the *grade column*: {uci: {cp, mate}} covering every maia/lc0/top/
-    played move. Every eval lives only there; readers look moves up in it. Fields already
+    `moves` field is the *grade column*: {uci: {cp, mate}} covering every maia/lc0/
+    sf10/sf5/sf3/top/played move. Every eval lives only there; readers look moves up in it. Fields already
     in `prev` are reused (idempotent), and the column carries over so grades aren't
     recomputed."""
     engine_names = list(engine_names)
@@ -455,6 +536,7 @@ def annotate_position(
         sf_out["moves"] = ensure_graded(
             fen, dict(cast(dict, sf_out.get("moves") or {})), to_grade
         )
+
     return out
 
 
@@ -562,8 +644,8 @@ def annotate_dataset(
 
 def ensure_dataset_graded(name: str, fen_to_ucis: dict[str, Iterable[str]]) -> int:
     """Fold moves into a dataset's grade columns: for each fen, ensure its sf.moves
-    column contains `ucis` (grading + storing any missing). Used by run.py/batch.py/
-    rescore.py so model-candidate moves land in the same column the tabs read — never a
+    column contains `ucis` (grading + storing any missing). Used by run/batch/generate/
+    rescore so model-candidate moves land in the same column the tabs read — never a
     separate, independently-graded copy. Returns the number of new grades added."""
     sidecar = config.POSITIONS_DIR / name / SIDECAR_NAME
     if not sidecar.is_file():
@@ -593,7 +675,7 @@ def ensure_dataset_graded(name: str, fen_to_ucis: dict[str, Iterable[str]]) -> i
 
 def ensure_candidate_grades(dataset: str, results: list[dict]) -> int:
     """Ensure every legal candidate move across a run's `results` is graded in the
-    dataset's Stockfish column. Called by run.py/batch.py/rescore.py after a run."""
+    dataset's Stockfish column. Called by run/batch/generate/rescore after a run."""
     fen_to_ucis: dict[str, list[str]] = {}
     for r in results:
         fen = r.get("fen")

@@ -13,6 +13,7 @@
   "model": "gemini-pro",
   "model_id": "gemini-3.1-pro-preview",
   "provider": "gemini",
+  "prompt_style": "xml",
   "generation": {
     "max_tokens": null,
     "temp": 0.0,

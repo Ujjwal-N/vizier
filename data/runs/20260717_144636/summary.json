@@ -13,6 +13,7 @@
   "model": "gemma4b",
   "model_id": "mlx-community/gemma-4-e4b-it-qat-OptiQ-4bit",
   "provider": "mlx",
+  "prompt_style": "xml",
   "generation": {
     "max_tokens": 4096,
     "temp": 0.0,

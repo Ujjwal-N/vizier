@@ -57,8 +57,11 @@ def _parse_c1(raw: str) -> ParseResult:
     """
     match = _C1_ANSWER.search(raw)
     if match is None:
-        # No answer line, usually a generation cut off at max_tokens. Keep the whole output
-        # as the analysis so the row stays inspectable, and report the parse failure.
+        # No answer line. Written for a generation cut off at max_tokens, but that is not what
+        # the recorded c1 runs show: all 10 failures in `20260730_000900` came back with `raw`
+        # empty after an API error, so there is nothing to keep and `position_analysis` lands
+        # None. Truncation does happen — 10 cases on disk — but every one is in the xml arm.
+        # Keep whatever text there is so a non-empty row stays inspectable, and report it.
         return {
             "position_analysis": raw.strip() or None,
             "ideas": [],
@@ -119,11 +122,20 @@ def _parse_xml(raw: str) -> ParseResult:
     }
 
 
+def clean_move(move: str) -> str:
+    """Strip the notation a model wraps a move in: move numbers and trailing !/?.
+
+    Shared with verify.py, which cleans the same tokens out of a whole sequence — one place
+    that knows what a model's move text looks like, rather than two that drift apart.
+    """
+    return _MOVE_NUMBER.sub("", move.strip()).strip().rstrip("!?")
+
+
 def check_legal(fen: str, move: str | None) -> tuple[bool, str | None]:
     """Return (is_legal, normalized_uci) for a model move, trying SAN then UCI."""
     if not move:
         return False, None
-    cleaned = _MOVE_NUMBER.sub("", move.strip()).strip().rstrip("!?")
+    cleaned = clean_move(move)
     board = chess.Board(fen)
     for parser in (board.parse_san, board.parse_uci):
         try:

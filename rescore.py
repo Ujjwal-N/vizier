@@ -31,9 +31,11 @@ def rescore_dir(run_dir: Path) -> tuple[dict, dict] | None:
     alias = str(old.get("model", "?"))
     spec = config.MODELS.get(alias)
     provider = old.get("provider") or (spec["provider"] if spec else None)
-    # Only what the run itself recorded — never the alias's current config, which may have
-    # been re-pointed at a different style since. An untagged run predates prompt styles and
-    # so was necessarily "xml", which is what as_prompt_style resolves it to.
+    # The *style* is only ever what the run itself recorded — never the alias's current
+    # config, which may have been re-pointed since. (`provider` above does fall back to the
+    # spec, since a run that failed to record one has nothing else to go on.) An untagged run
+    # predates prompt styles and so was necessarily "xml", which is what as_prompt_style
+    # resolves it to.
     style = config.as_prompt_style(old.get("prompt_style"))
     # Preserve a verbatim prompt if the row already has one; otherwise backfill it
     # from the current template (build_result reconstructs when prompt_text is None).
@@ -52,7 +54,6 @@ def rescore_dir(run_dir: Path) -> tuple[dict, dict] | None:
     dataset = str(old.get("dataset", "?"))
     engines.ensure_candidate_grades(dataset, results)
 
-    extra = {k: old[k] for k in ("batch_job", "batch") if k in old}
     new = evaluate.summarize(
         dataset=str(old.get("dataset", "?")),
         results=results,
@@ -62,8 +63,18 @@ def rescore_dir(run_dir: Path) -> tuple[dict, dict] | None:
         gen_config=old.get("generation", {}),
         seed=int(old.get("seed", 0)),
         prompt_style=style,
-        extra=extra or None,
     )
+    # Everything `summarize` does not recompute is carried across verbatim: recomputed keys
+    # win, and any other field the old summary carried survives untouched.
+    #
+    # Not an allowlist of names: that drops any field nobody thought to add, silently and
+    # across every run at once, since rescore defaults to all of them. `20260730_000900` lost
+    # `partial`, `cancelled_after` and `dataset_total` that way, reading as a complete run
+    # rather than one cancelled 29 positions into a hundred. It carries all three again today
+    # — this rule is what restored them — and nothing writes them any more, which is why no
+    # allowlist could have covered them.
+    for key, value in old.items():
+        new.setdefault(key, value)
 
     with results_f.open("w") as f:
         for r in results:

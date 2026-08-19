@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -108,11 +109,18 @@ def main() -> None:
             if row["position_id"] in done_ids:
                 continue
             messages = prompt.build_messages(row["fen"], style)
+            started = time.perf_counter()
             try:
                 gen = engine.generate(messages)
             except Exception as e:  # noqa: BLE001 - a bad position shouldn't kill the run
                 print(f"  [{row['position_id']}] generate failed: {type(e).__name__}")
                 gen = {"text": "", "meta": {"error": f"{type(e).__name__}: {e}"}}
+            # Recorded here as well as in generate.py so the two arms are comparable on time,
+            # not only on tokens. Timed around the failure path too: a position that errored
+            # still spent the wall clock, and dropping it would flatter the run's mean. There
+            # is no per-request breakdown to record — a baseline position is one request, which
+            # is the difference `generate.py`'s `round_secs` exists to show.
+            gen["meta"]["secs"] = round(time.perf_counter() - started, 1)
             result = evaluate.build_result(
                 row,
                 gen["text"],
@@ -130,7 +138,7 @@ def main() -> None:
                 f"[{len(results)}/{denom}] {row['position_id']} "
                 f"played={row['move_played_san']} "
                 f"moves=[{_format_candidates(result['candidates'])}]"
-                f"{match_mark}{trunc_mark}"
+                f"{match_mark}{trunc_mark} {gen['meta']['secs']}s"
             )
     finally:
         results_f.close()
