@@ -1,5 +1,11 @@
 import Alpine from "https://cdn.jsdelivr.net/npm/alpinejs@3.15.12/dist/module.esm.js";
-import {Chessboard, COLOR, BORDER_TYPE} from "https://cdn.jsdelivr.net/npm/cm-chessboard@8.12.12/src/Chessboard.js";
+import {Chessboard, COLOR, BORDER_TYPE, INPUT_EVENT_TYPE} from "https://cdn.jsdelivr.net/npm/cm-chessboard@8.12.12/src/Chessboard.js";
+import {Markers, MARKER_TYPE} from "https://cdn.jsdelivr.net/npm/cm-chessboard@8.12.12/src/extensions/markers/Markers.js";
+import {PromotionDialog, PROMOTION_DIALOG_RESULT_TYPE} from "https://cdn.jsdelivr.net/npm/cm-chessboard@8.12.12/src/extensions/promotion-dialog/PromotionDialog.js";
+// The analysis board's rules engine. Legality, SAN and the resulting FEN are needed the
+// moment a piece is dropped, and a round trip per move would make the board feel like a
+// form; the server still owns PGN *import*, where python-chess keeps the variations.
+import {Chess} from "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js";
 
 const CDN = "https://cdn.jsdelivr.net/npm/cm-chessboard@8.12.12";
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
@@ -28,15 +34,109 @@ let fenBoard = null;
 const playoutCache = new Map();
 const PLAYOUT_CACHE_MAX = 200;
 
-// Playground requests in flight at once. Each is a thinking-model call taking tens of
-// seconds, so serially a 10-position run is minutes of watching one card; the cap is there
-// because the far side is a rate-limited API, not because the browser cares.
-const PG_CONCURRENCY = 3;
+// The analysis board's own instance, and its engine answers keyed by the exact question.
+// Module scope for the same reasons as above: cm-chessboard is imperative, and a Map called
+// through Alpine's proxy throws on the receiver check. Walking a game revisits positions
+// constantly — stepping back through a line must not re-search every one of them.
+let anBoard = null;
+// Flips, one at a time. cm-chessboard's `setOrientation` *drops* a call made while a turn is
+// already animating (it warns and returns), so pressing F twice quickly leaves the board
+// drawn one way round and the component believing the other — a desync that never heals,
+// because every later sync agrees with the state rather than the board. Chaining on the
+// promise the previous turn returns means the next call is only made once `boardTurning` is
+// back to false, so none of them are ever dropped.
+let anTurning = Promise.resolve();
+function turnBoard(color) {
+  anTurning = anTurning.then(() => anBoard?.setOrientation(color, false));
+  return anTurning;
+}
 
-// One cm-chessboard per playground card, keyed by the card. Module scope for the same
-// reason `board` and `fenBoard` are: the instances are imperative and Alpine's proxy breaks
-// Map methods on the receiver check.
-const pgBoards = new Map();
+const anEvalCache = new Map();
+const AN_EVAL_CACHE_MAX = 400;
+
+// How long a position has to stay on the board before it is worth searching. Holding an
+// arrow key walks a whole line in under a second, and without this every position it passed
+// through would be a depth-18 search that nothing will ever read.
+const AN_EVAL_DEBOUNCE_MS = 180;
+
+// Numeric annotation glyphs, for a PGN that carries them.
+const NAG_GLYPH = {1: "!", 2: "?", 3: "‼", 4: "⁇", 5: "⁉", 6: "⁈", 7: "□"};
+
+// One move of the tree as the move list renders it. `force` is whether the number has to be
+// printed for a black move — true at the head of a line and again where a variation has just
+// interrupted the one it belongs to, which is the same rule PGN itself uses for "12...".
+function moveItem(node, path, force) {
+  return {
+    key: path.join("-") || "0",
+    path,
+    san: node.san + (node.nags || []).map((n) => NAG_GLYPH[n] || "").join(""),
+    comment: node.comment || "",
+    num: node.white ? `${node.number}.` : force ? `${node.number}...` : "",
+  };
+}
+
+// The move tree flattened for display: a list of {depth, items}, mainline first, each
+// variation on its own indented line directly under the move it answers. One walk shared by
+// the renderer and nothing else — the tree itself stays a tree, which is what the board,
+// the PGN writer and every path in `anPath` are addressed against.
+//
+// The mainline is a loop and only variations recurse, so nesting depth here is how deeply
+// *annotated* a game is (rarely past 3), never how long it is.
+function displayLines(root) {
+  const lines = [];
+  const walk = (node, path, depth, line, force) => {
+    for (;;) {
+      const kids = node.children || [];
+      if (!kids.length) return;
+      const mainPath = [...path, 0];
+      line.items.push(moveItem(kids[0], mainPath, force));
+      for (let i = 1; i < kids.length; i++) {
+        const sub = {depth: depth + 1, items: [moveItem(kids[i], [...path, i], true)]};
+        lines.push(sub);
+        walk(kids[i], [...path, i], depth + 1, sub, false);
+      }
+      // A variation has come between this move and the next, so the line it belongs to
+      // resumes below it — and restates its number, since the reader's eye has left it.
+      if (kids.length > 1) {
+        line = {depth, items: []};
+        lines.push(line);
+      }
+      force = kids.length > 1;
+      node = kids[0];
+      path = mainPath;
+    }
+  };
+  const first = {depth: 0, items: []};
+  lines.push(first);
+  walk(root, [], 0, first, true);
+  return lines.filter((l) => l.items.length);
+}
+
+// The tree as PGN movetext, variations in parentheses. Written here rather than asked of the
+// server because the tree only exists here — what the server parsed is one paste ago, and
+// every move added since is the reason to copy it out.
+function pgnMovetext(root) {
+  const token = (node, force) =>
+    (node.white ? `${node.number}. ` : force ? `${node.number}... ` : "") + node.san;
+  // Each variation writes into its own buffer so it can be wrapped in parentheses whole.
+  const write = (node, force, out) => {
+    for (;;) {
+      const kids = node.children || [];
+      if (!kids.length) return out;
+      out.push(token(kids[0], force));
+      if (kids[0].comment) out.push(`{${kids[0].comment}}`);
+      for (let i = 1; i < kids.length; i++) {
+        const sub = [token(kids[i], true)];
+        if (kids[i].comment) sub.push(`{${kids[i].comment}}`);
+        write(kids[i], false, sub);
+        out.push(`(${sub.join(" ")})`);
+      }
+      force = kids.length > 1;
+      node = kids[0];
+    }
+  };
+  return write(root, true, []).join(" ");
+}
 
 // Top-level <tag>body</tag> pairs from a model answer, in the order they were written. A
 // regex rather than DOMParser because the answer is not a document — it has many roots, and
@@ -70,7 +170,7 @@ const STOPPED = {
 };
 
 Alpine.data("viewer", () => ({
-  page: "browse", // "browse" | "fen"  — the dataset browser, or an arbitrary pasted position
+  page: "browse", // "browse" | "fen" | "analysis"  — the browser, a pasted position, the board
   view: "puzzles", // "puzzles" | "positions"  (top-level dataset-type toggle)
   mode: "table", // "table" | "browse"  (browse is opened by clicking a metric number)
   metrics: null,
@@ -113,29 +213,47 @@ Alpine.data("viewer", () => ({
   importedFen: null,
   importError: "",
 
-  // --- prompt playground ---
-  // One prompt for the whole run; each result carries the exact text its request was sent
-  // with, which is what the cards render. pgResults is created up front, one entry per
-  // position, and filled in as the answers land — so the run's shape is visible immediately
-  // and the cards do not reorder as they finish.
-  pgDatasets: [],
-  pgPuzzleDatasets: [],
-  pgModels: [],
-  pgModes: [],
-  pgMode: "tool",
-  pgThinkingLevels: [],
-  pgThinking: "auto",
-  pgSource: "dataset", // "dataset" | "fen"
-  pgPick: "first",     // "first" | "random" — random resamples on every run
-  pgFen: "",
-  pgDataset: "",
-  pgModel: "",
-  pgLimit: 5,
-  pgResults: [],
-  pgRunning: false,
-  pgCancel: false,
-  pgStatus: "",
-  pgRanDataset: "",
+  // --- analysis board ---
+  // A pasted FEN or PGN, walked as a tree. The tree lives here, not on the server: the paste
+  // is parsed there (python-chess keeps a PGN's variations), and from then on every move
+  // played, every variation opened and every position visited is this side's, because a
+  // round trip per move would make a board feel like a form.
+  //
+  // *Two* trees, not one. The Explanation tab is its own analysis board, rooted at the
+  // position that was explained and seeded with the line the model was given — so you can
+  // walk that line, branch off it and wander, and the game you pasted is exactly where you
+  // left it when you come back. One board element, two sessions behind it; `anSess` picks
+  // which one the tab is looking at and everything below reads the tree through that.
+  anSessions: {
+    board: {root: null, path: [], headers: {}},
+    explain: {root: null, path: [], headers: {}},
+  },
+  anTab: "board", // "board" | "explain" — which session the board and the panel are showing
+  anInput: "",
+  anError: "",
+  anOrientation: "white", // the board's, not a session's: one board, one way round
+  // Stockfish for the position on the board: the eval bar and the lines beside it. Refetched
+  // per position (nothing precomputed can cover a pasted game) and cached by fen+settings.
+  anEval: null,
+  anEvalLoading: false,
+  anEvalError: "",
+  anDepth: 18,
+  anMultipv: 3,
+  // The Explain answers, keyed by the fen they were asked about — walk away from a position
+  // and back and its explanation is still there, which is the point of having paid for it.
+  anExplains: {},
+  anExplaining: false,
+  // The tool loop as it happens, and afterwards: each round's reasoning with the calls that
+  // round made, in order. Kept on the answer rather than in transient state, so it survives
+  // the answer landing and is still there when you come back to the position.
+  anModels: [],
+  anModel: "",
+  // What the button runs, reported by the server so the page can say it. Not settings: the
+  // arm and the thinking budget are the workers' and there is no route that accepts either.
+  anMode: "",
+  anThinkingBudget: 0,
+  anFenLabel: "copy FEN",
+  anPgnLabel: "copy PGN",
 
   get isPuzzles() {
     return this.view === "puzzles";
@@ -426,6 +544,26 @@ Alpine.data("viewer", () => ({
     this.requiredTools = s.required_tools || [];
     this.counts = {puzzles: s.n_puzzles, positions: s.n_positions};
     window.addEventListener("keydown", (e) => {
+      // Typing a FEN into a box is not navigating a board. Optional call because the target
+      // of a keydown is not always an element — on `document` there is no `matches`.
+      if (e.target?.matches?.("input, textarea, select")) return;
+      if (this.page === "analysis") {
+        const walk = {
+          ArrowLeft: () => this.anBack(),
+          ArrowRight: () => this.anForward(),
+          ArrowUp: () => this.anSibling(-1),
+          ArrowDown: () => this.anSibling(1),
+          Home: () => this.anGoStart(),
+          End: () => this.anGoEnd(),
+          f: () => this.anFlipBoard(),
+          F: () => this.anFlipBoard(),
+        }[e.key];
+        if (walk && this.anRoot) {
+          e.preventDefault(); // else Up/Down scroll the page out from under the board
+          walk();
+        }
+        return;
+      }
       if (this.mode !== "browse") return;
       if (e.key === "ArrowLeft") this.go(-1);
       if (e.key === "ArrowRight") this.go(1);
@@ -554,162 +692,658 @@ Alpine.data("viewer", () => ({
     if (!tpl || host.childElementCount) return;
     host.appendChild(tpl.content.cloneNode(true));
   },
-  // --- prompt playground ---
-  // Whether the run's dataset is a puzzle set, which is the difference between the expected
-  // move being a solution and it being what a human happened to play.
-  get isPuzzleRun() {
-    return this.pgPuzzleDatasets.includes(this.pgRanDataset);
-  },
-  // Cost/latency for one card, as far as the provider reported it.
-  pgCost(r) {
-    const t = r.meta?.thinking_tokens;
-    return `${r.secs}s` + (t ? ` · ${t} thinking tokens` : "");
-  },
-  get pgCanRun() {
-    return this.pgSource === "fen" ? Boolean(this.pgFen.trim()) : Boolean(this.pgDataset);
-  },
-  // How the position reads, as the badge says it. `clear` and `unknown` are the bands the
-  // note itself stays silent on, so they are shown as a dash rather than dressed up.
-  pgCharLabel(r) {
-    const c = r.character;
-    if (!c) return "";
-    const choice = {forced: "one move", open: "several moves"}[c.choice] || "—";
-    return `${c.calculation} · ${choice}`;
-  },
-  // Counts rather than a deduplicated name list: a checking tool called six times is a
-  // different card from one called once, and the old Set collapsed the two.
-  pgToolLabel(r) {
-    const calls = r.meta?.tool_calls || [];
-    if (!calls.length) return "called no tool";
-    const by = new Map();
-    for (const c of calls) by.set(c.name, (by.get(c.name) || 0) + 1);
-    const parts = [...by].map(([n, k]) => n.replace("get_", "").replace("check_", "") + (k > 1 ? `×${k}` : ""));
-    const refuted = calls.filter((c) => this.toolVerdict(c) === "refuted").length;
-    return parts.join(" + ") + (refuted ? ` · ${refuted} refuted` : "");
-  },
   // The line as a pasteable PGN. Kept beside the lichess link rather than replacing it:
   // the link is one click, the clipboard is what you want for a board that is already open.
   async copyLinePgn() {
     if (!this.playout?.lichess_pgn) return;
     await this._copy(this.playout.lichess_pgn, "linePgnLabel", "copy pgn");
   },
-  async copyPgn(r) {
-    if (!r.playout?.lichess_pgn) return;
-    await navigator.clipboard.writeText(r.playout.lichess_pgn);
-    r.pgnCopied = true;
-    setTimeout(() => (r.pgnCopied = false), 1200);
+
+  // --- analysis board ---------------------------------------------------------
+  // The session the board is currently showing. The Explanation tab falls back to the pasted
+  // game until an answer has built it one, so the board is never blank behind a tab that has
+  // nothing in it yet.
+  get anSess() {
+    const on = this.anTab === "explain" && this.anSessions.explain.root ? "explain" : "board";
+    return this.anSessions[on];
   },
-  pgLineFoot(r) {
-    if (!r.playout) return "";
-    return `${r.playout.n_plies} plies · ${STOPPED[r.playout.stopped] || r.playout.stopped}`;
+  // The tree and the cursor, read and written through the active session. Getter/setter pairs
+  // rather than two sets of names because every function below — navigation, move input,
+  // promote, delete, the PGN writer — is the same code whichever board you are on, and the
+  // alternative is that code twice with a flag threaded through it.
+  get anRoot() {
+    return this.anSess.root;
   },
-  // Each card owns a board. Built on x-init: the card is in the DOM and visible by then, so
-  // cm-chessboard measures a real element rather than the 0x0 one it would get if this ran
-  // while the playground page was hidden.
-  mountPgBoard(r, el) {
-    if (pgBoards.has(r.key)) return;
-    const b = new Chessboard(el, {
-      position: r.fen,
+  set anRoot(v) {
+    this.anSess.root = v;
+  },
+  get anPath() {
+    return this.anSess.path;
+  },
+  set anPath(v) {
+    this.anSess.path = v;
+  },
+  get anHeaders() {
+    return this.anSess.headers;
+  },
+  set anHeaders(v) {
+    this.anSess.headers = v;
+  },
+  // The node the board is showing, addressed by `anPath` — a list of child indices from the
+  // root. A path rather than a node reference because Alpine proxies its data: a reference
+  // held outside the tree is a *different* object from the one the renderer walks, and
+  // mutating it would update nothing.
+  anNodeAt(path) {
+    let node = this.anRoot;
+    for (const i of path) {
+      node = node?.children?.[i];
+      if (!node) return null;
+    }
+    return node;
+  },
+  get anNode() {
+    return this.anNodeAt(this.anPath);
+  },
+  get anFen() {
+    return this.anNode?.fen || this.anRoot?.fen || "";
+  },
+  get anKey() {
+    return this.anPath.join("-") || "0";
+  },
+  get anLines() {
+    return this.anRoot ? displayLines(this.anRoot) : [];
+  },
+  get anHeaderLine() {
+    const h = this.anHeaders;
+    const players = [h.White, h.Black].filter(Boolean).join(" – ");
+    return [players, h.Result, h.Event, h.Date].filter(Boolean).join(" · ");
+  },
+  get anLichessUrl() {
+    return this.anFen ? "https://lichess.org/analysis/" + this.anFen.replaceAll(" ", "_") : "";
+  },
+
+  // --- the eval bar and the engine's lines ---
+  // White's share of the bar. The win chance rather than the eval so the bar behaves like
+  // every other one: a curve that saturates, not a number that runs off the end of the board.
+  get anWhitePct() {
+    const w = this.anEval?.win;
+    return w === null || w === undefined ? 50 : Math.max(2, Math.min(98, w));
+  },
+  // What the bar reads. Mate counts down in moves; everything else is pawns, and always
+  // from White's side, which is the one convention every analysis board shares.
+  get anEvalText() {
+    const e = this.anEval?.eval;
+    if (!e || this.anEvalLoading && !this.anEval) return "…";
+    if (e.mate !== null && e.mate !== undefined) return (e.mate > 0 ? "#" : "#-") + Math.abs(e.mate);
+    return this.fmtEval(e);
+  },
+  get anGameOver() {
+    return Boolean(this.anEval && !this.anEval.lines.length);
+  },
+  // A line's moves, numbered the way the move list numbers them: the first carries its
+  // number whichever side it is, the rest only when White is to play.
+  anPvLabel(line, i) {
+    const fen = this.anFen.split(" ");
+    const white = fen[1] !== "b";
+    const start = Number(fen[5] || 1);
+    const ply = (white ? 0 : 1) + i;
+    const num = start + Math.floor(ply / 2);
+    const isWhite = ply % 2 === 0;
+    return (isWhite ? `${num}. ` : i === 0 ? `${num}... ` : "") + line.pv[i].san;
+  },
+  // Ask Stockfish about the position on the board. Debounced because holding an arrow key
+  // walks a line faster than a depth-18 search finishes, and every position it passes
+  // through would otherwise be a search nothing will read; cached because stepping back up a
+  // line revisits every position it just came down.
+  anRunEval() {
+    const fen = this.anFen;
+    if (!fen) return;
+    const key = `${fen}|${this.anDepth}|${this.anMultipv}`;
+    if (anEvalCache.has(key)) {
+      this.anEval = anEvalCache.get(key);
+      this.anEvalLoading = false;
+      this.anEvalError = "";
+      return;
+    }
+    this.anEvalLoading = true;
+    clearTimeout(this._anEvalTimer);
+    this._anEvalTimer = setTimeout(async () => {
+      const q = new URLSearchParams({fen, depth: this.anDepth, multipv: this.anMultipv});
+      try {
+        const res = await fetch(`/api/analysis/eval?${q}`);
+        const data = res.ok ? await res.json() : {error: await res.text()};
+        if (fen !== this.anFen) return; // a later position owns the pane now
+        if (data.error) {
+          this.anEvalError = data.error;
+          this.anEval = null;
+        } else {
+          if (anEvalCache.size >= AN_EVAL_CACHE_MAX) anEvalCache.clear();
+          anEvalCache.set(key, data);
+          this.anEval = data;
+          this.anEvalError = "";
+        }
+      } catch (e) {
+        if (fen === this.anFen) this.anEvalError = String(e);
+      } finally {
+        if (fen === this.anFen) this.anEvalLoading = false;
+      }
+    }, AN_EVAL_DEBOUNCE_MS);
+  },
+
+  // --- loading a paste ---
+  async anLoad(text) {
+    const body = (text ?? this.anInput).trim();
+    if (!body) return;
+    this.anError = "";
+    try {
+      const res = await fetch("/api/analysis/import", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({text: body}),
+      });
+      if (!res.ok) throw new Error(await res.text());
+      this.anSetGame(await res.json());
+    } catch (e) {
+      this.anError = String(e.message || e);
+    }
+  },
+  anSetGame(got) {
+    // Always the pasted-game session, whatever tab you were on — the paste box belongs to it.
+    this.anTab = "board";
+    this.anRoot = {fen: got.fen, children: got.moves || []};
+    this.anHeaders = got.headers || {};
+    this.anPath = [];
+    this.anOrientation = got.fen.split(" ")[1] === "b" ? "black" : "white";
+    // Not a failure — the tree below is what was readable — but the line it stopped on is
+    // the difference between a game that ended and a game that was cut, so it is said.
+    this.anError = got.errors?.length
+      ? `${got.errors.length} move(s) could not be read; the game stops there — ${got.errors[0]}`
+      : "";
+    this.anEval = null;
+    this.anEvalError = "";
+    // A pasted game is nearly always opened to be read from where it *ended*, not from the
+    // first move; a pasted position has no end and stays where it is.
+    this.$nextTick(() => {
+      this.anMount();
+      if (got.moves?.length) this.anGoEnd();
+      else this.anAfterMove();
+    });
+  },
+  anStart() {
+    this.anSetGame({fen: START_FEN, headers: {}, moves: []});
+  },
+  // Clears both boards and the answers with them: the Explanation session is rooted in a
+  // position from the game being cleared, so leaving it behind would be a board about a game
+  // that is no longer open.
+  anClear() {
+    this.anTab = "board";
+    this.anSessions.board = {root: null, path: [], headers: {}};
+    this.anSessions.explain = {root: null, path: [], headers: {}};
+    this.anExplains = {}; // the traces go with them — they are kept on the answers
+    this.anEval = null;
+    this.anInput = "";
+    this.anError = "";
+    this.anEvalError = "";
+  },
+
+  // --- the board itself ---
+  // Built on first sight of the page, not at init: it lives in an x-show container, and
+  // cm-chessboard measures a 0x0 element if it is constructed while that is hidden.
+  anMount() {
+    if (anBoard || !this.$refs.anBoard) return anBoard;
+    anBoard = new Chessboard(this.$refs.anBoard, {
+      position: this.anFen || START_FEN,
       assetsUrl: CDN + "/assets/",
       style: {pieces: {file: "pieces/staunty.svg"}, borderType: BORDER_TYPE.frame},
+      extensions: [
+        {class: Markers, props: {autoMarkers: MARKER_TYPE.frame}},
+        {class: PromotionDialog},
+      ],
     });
-    b.setOrientation(r.side_to_move === "black" ? COLOR.black : COLOR.white, false);
-    pgBoards.set(r.key, b);
+    anBoard.enableMoveInput((event) => this.anMoveInput(event));
+    this.anSync();
+    return anBoard;
   },
-  // Put a ply on that card's board; null goes back to the position itself. `which` selects
-  // between the best move's line and the alternative's — they share one board, so the
-  // highlight key is prefixed to keep row 3 of one from lighting up row 3 of the other. The
-  // orientation is never touched, so walking a line cannot flip the board under you.
-  pgShowPly(r, pi, which = "main") {
-    const rows = which === "second" ? r.playout?.second_rows : r.playout?.rows;
-    const row = pi === null ? null : rows?.[pi];
-    r.at = row ? (which === "second" ? `s${pi}` : pi) : null;
-    pgBoards.get(r.key)?.setPosition(row ? row.fen : r.fen, false);
-  },
-  async loadPlayground() {
-    if (this.pgDatasets.length) return; // the catalog is static
-    const s = await (await fetch("/api/playground")).json();
-    this.pgDatasets = s.datasets;
-    this.pgPuzzleDatasets = s.puzzle_datasets;
-    this.pgModels = s.models;
-    this.pgModes = s.modes;
-    this.pgThinkingLevels = s.thinking_levels;
-    this.pgDataset = s.datasets[0] || "";
-    this.pgModel = s.models.includes(s.default_model) ? s.default_model : s.models[0] || "";
-  },
-  // Run over the first N positions of a dataset. Model, mode and thinking level are read
-  // once, at the start: changing a selector mid-run must not leave half the cards answering a
-  // different question from the other half.
-  async runPlayground() {
-    if (this.pgRunning) return;
-    this.pgRunning = true;
-    this.pgCancel = false;
-    this.pgResults = [];
-    // The previous run's cards are going away. Clearing the map matters as much as the
-    // teardown: a re-run over the same dataset produces the same card keys, and a stale
-    // entry under one of them would make mountPgBoard skip a card that now has a fresh,
-    // empty element.
-    pgBoards.forEach((b) => b.destroy());
-    pgBoards.clear();
-    this.pgStatus = "loading positions…";
-    const model = this.pgModel;
-    const mode = this.pgMode;
-    const thinking = this.pgThinking;
-    try {
-      let rows;
-      if (this.pgSource === "fen") {
-        // A pasted position has no dataset metadata — no id, no expected move. The server
-        // validates the FEN (400 on a bad one), so there is no second parser here.
-        rows = [{position_id: "pasted", fen: this.pgFen.trim(),
-                 side_to_move: this.pgFen.trim().split(" ")[1] === "b" ? "black" : "white",
-                 expected_san: null}];
-        this.pgRanDataset = "";
-      } else {
-        const q = new URLSearchParams({dataset: this.pgDataset, limit: this.pgLimit,
-                                       pick: this.pgPick});
-        const res = await fetch(`/api/playground/positions?${q}`);
-        if (!res.ok) throw new Error(await res.text());
-        rows = (await res.json()).rows;
-        this.pgRanDataset = this.pgDataset;
-      }
-      this.pgResults = rows.map((r, i) => ({
-        key: `${r.position_id}|${i}`, pending: true, tab: "answer", at: null, ...r,
-      }));
-      let next = 0;
-      let done = 0;
-      const worker = async () => {
-        while (next < rows.length && !this.pgCancel) {
-          const i = next++;
-          const out = await fetch("/api/playground/run", {
-            method: "POST",
-            headers: {"Content-Type": "application/json"},
-            body: JSON.stringify({fen: rows[i].fen, model, mode, thinking}),
-          })
-            .then((r) => (r.ok ? r.json() : r.text().then((t) => ({error: t}))))
-            .catch((e) => ({error: String(e)}));
-          Object.assign(this.pgResults[i], out, {pending: false, sections: sectionsOf(out.text)});
-          this.pgStatus = `${++done} / ${rows.length}`;
-        }
-      };
-      await Promise.all(Array.from({length: PG_CONCURRENCY}, worker));
-      // Cancelling leaves the untouched cards pending forever; drop them rather than
-      // leaving rows that look like they are still running.
-      if (this.pgCancel) this.pgResults = this.pgResults.filter((r) => !r.pending);
-      this.pgStatus = this.pgCancel
-        ? `stopped after ${done} of ${rows.length}`
-        : `${done} position(s)`;
-    } catch (e) {
-      this.pgStatus = String(e);
-    } finally {
-      this.pgRunning = false;
+  anSync() {
+    if (!anBoard) return;
+    // Compared against the board's own orientation, not a copy of the intent kept here: this
+    // is what makes the check self-healing rather than one more thing that can drift.
+    const want = this.anOrientation === "black" ? COLOR.black : COLOR.white;
+    if (anBoard.getOrientation() !== want) turnBoard(want);
+    anBoard.setPosition(this.anFen, true);
+    // The move that got here, framed on both squares. Removed first because the marker is
+    // per-square and the previous move's would otherwise accumulate down the line.
+    anBoard.removeMarkers(MARKER_TYPE.framePrimary);
+    const uci = this.anNode?.uci;
+    if (uci) {
+      anBoard.addMarker(MARKER_TYPE.framePrimary, uci.slice(0, 2));
+      anBoard.addMarker(MARKER_TYPE.framePrimary, uci.slice(2, 4));
     }
+  },
+  anFlipBoard() {
+    this.anOrientation = this.anOrientation === "black" ? "white" : "black";
+    turnBoard(this.anOrientation === "black" ? COLOR.black : COLOR.white);
+  },
+  // Switch which session the board is showing. The other one is not saved or restored — it
+  // was never touched — which is the whole point of there being two: the pasted game is
+  // exactly where you left it, mid-variation and all.
+  anSetTab(tab) {
+    if (this.anTab === tab) return;
+    this.anTab = tab;
+    this.anAfterMove();
+  },
+  // Everything that has to happen once the position on the board has changed, whatever
+  // changed it — a click in the move list, an arrow key, a piece dropped, an engine line.
+  anAfterMove() {
+    this.anSync();
+    this.anRunEval();
+  },
+
+  // Dragging a piece. `moveInputStarted` decides whether the square may be picked up at all
+  // and dots its legal destinations; `validateMoveInput` is where the move becomes a node.
+  anMoveInput(event) {
+    if (event.type === INPUT_EVENT_TYPE.moveInputStarted) {
+      const moves = new Chess(this.anFen).moves({square: event.square, verbose: true});
+      anBoard.addLegalMovesMarkers(moves);
+      return moves.length > 0;
+    }
+    if (event.type === INPUT_EVENT_TYPE.moveInputFinished) {
+      anBoard.removeLegalMovesMarkers();
+      return true;
+    }
+    if (event.type !== INPUT_EVENT_TYPE.validateMoveInput) return true;
+    const legal = new Chess(this.anFen)
+      .moves({square: event.squareFrom, verbose: true})
+      .filter((m) => m.to === event.squareTo);
+    if (!legal.length) return false;
+    if (legal.some((m) => m.promotion)) {
+      // The board completes the move (a pawn on the last rank) and then asks what it became.
+      // Cancelling leaves that pawn showing, so the cancel path resyncs rather than trusting it.
+      anBoard.showPromotionDialog(event.squareTo, this.anFen.split(" ")[1] === "b" ? COLOR.black : COLOR.white,
+        (result) => {
+          if (result?.type === PROMOTION_DIALOG_RESULT_TYPE.pieceSelected) {
+            this.anPlay(event.squareFrom + event.squareTo + result.piece.slice(-1));
+          }
+          this.anAfterMove();
+        });
+      return true;
+    }
+    this.anPlay(event.squareFrom + event.squareTo);
+    this.anAfterMove();
+    return true;
+  },
+
+  // Add one move under the current node and move onto it. A move that is already a child is
+  // *followed*, not duplicated — playing down a line you have already been down is how you
+  // get back to it, and it must not fork the tree every time. Anything else becomes a new
+  // variation, which is the whole reason the tree is a tree.
+  anPlay(uci) {
+    const game = new Chess(this.anFen);
+    const number = game.moveNumber();
+    const white = game.turn() === "w";
+    let move;
+    try {
+      move = game.move({from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci.slice(4) || undefined});
+    } catch {
+      return false; // an illegal move is a mis-drop, not an error worth showing
+    }
+    if (!move) return false;
+    const full = move.from + move.to + (move.promotion || "");
+    const node = this.anNode || this.anRoot;
+    if (!node.children) node.children = [];
+    let at = node.children.findIndex((k) => k.uci === full);
+    if (at < 0) {
+      node.children.push({
+        san: move.san, uci: full, fen: game.fen(), number, white,
+        comment: "", nags: [], children: [],
+      });
+      at = node.children.length - 1;
+    }
+    this.anPath = [...this.anPath, at];
+    return true;
+  },
+  // Play an engine line onto the board, up to and including the move clicked. Clicking the
+  // third move of a PV means "show me that", which is only a position once the two before it
+  // have been played.
+  anPlayPv(line, upto) {
+    for (let i = 0; i <= upto; i++) {
+      if (!this.anPlay(line.pv[i].uci)) break;
+    }
+    this.anAfterMove();
+  },
+
+  // --- walking the tree ---
+  // A path that does not resolve is refused rather than stored. Everything downstream reads
+  // the tree *through* `anPath` — the board, the engine, promote and delete — so a path
+  // pointing at nothing is not a stale cursor, it is `parent.children[at]` coming back
+  // undefined and being written back into the tree.
+  anGoto(path) {
+    if (path.length && !this.anNodeAt(path)) return;
+    this.anPath = [...path];
+    this.anAfterMove();
+  },
+  anBack() {
+    if (!this.anPath.length) return;
+    this.anPath = this.anPath.slice(0, -1);
+    this.anAfterMove();
+  },
+  anForward() {
+    const kids = (this.anNode || this.anRoot)?.children || [];
+    if (!kids.length) return;
+    this.anPath = [...this.anPath, 0];
+    this.anAfterMove();
+  },
+  anGoStart() {
+    this.anPath = [];
+    this.anAfterMove();
+  },
+  // Down the mainline from wherever you are — following child 0 each time, which inside a
+  // variation means the end of *that* variation rather than of the game.
+  anGoEnd() {
+    const path = [...this.anPath];
+    let node = this.anNodeAt(path) || this.anRoot;
+    while (node?.children?.length) {
+      path.push(0);
+      node = node.children[0];
+    }
+    this.anGoto(path);
+  },
+  // Between the variations that answer the same move. The alternative to a move is a sibling
+  // of it, so this is the one navigation the arrows left and right cannot express.
+  anSibling(delta) {
+    if (!this.anPath.length) return;
+    const parent = this.anNodeAt(this.anPath.slice(0, -1)) || this.anRoot;
+    const kids = parent?.children || [];
+    const at = this.anPath[this.anPath.length - 1] + delta;
+    if (at < 0 || at >= kids.length) return;
+    this.anGoto([...this.anPath.slice(0, -1), at]);
+  },
+  // Cut the current move and everything under it. The only way back out of a variation you
+  // opened by mis-dropping a piece, so it is a button rather than a menu item.
+  //
+  // Both of these replace the child list in one assignment rather than splicing it in place.
+  // Alpine renders on mutation, and a splice-then-unshift is observable halfway through: the
+  // move list would be walked against a list with a hole in it, which is a crash, not a
+  // flicker.
+  anDelete() {
+    if (!this.anPath.length || !this.anNode) return;
+    const at = this.anPath[this.anPath.length - 1];
+    const parent = this.anNodeAt(this.anPath.slice(0, -1)) || this.anRoot;
+    parent.children = parent.children.filter((_, i) => i !== at);
+    this.anPath = this.anPath.slice(0, -1);
+    this.anAfterMove();
+  },
+  // Make the current variation the mainline at its branching point: the move moves to the
+  // front of its siblings, which is what "promote" means everywhere else.
+  anPromote() {
+    if (!this.anPath.length || !this.anNode) return;
+    const at = this.anPath[this.anPath.length - 1];
+    if (at === 0) return;
+    const parent = this.anNodeAt(this.anPath.slice(0, -1)) || this.anRoot;
+    const kids = parent.children;
+    parent.children = [kids[at], ...kids.filter((_, i) => i !== at)];
+    this.anPath = [...this.anPath.slice(0, -1), 0];
+    this.anAfterMove();
+  },
+
+  async anCopyFen() {
+    await this._copy(this.anFen, "anFenLabel", "copy FEN");
+  },
+  // The tree as it stands, headers and all — a game built up by hand leaves the way a pasted
+  // one arrived. The FEN tag goes on whenever the root is not the standard start, without
+  // which the movetext would be read against the wrong position.
+  get anPgn() {
+    if (!this.anRoot) return "";
+    const tags = Object.entries(this.anHeaders).map(([k, v]) => `[${k} "${v}"]`);
+    if (this.anRoot.fen !== START_FEN) {
+      tags.push('[SetUp "1"]', `[FEN "${this.anRoot.fen}"]`);
+    }
+    return (tags.length ? tags.join("\n") + "\n\n" : "") + pgnMovetext(this.anRoot);
+  },
+  async anCopyPgn() {
+    await this._copy(this.anPgn, "anPgnLabel", "copy PGN");
+  },
+
+  // --- the Explain button ---
+  async loadAnalysis() {
+    if (this.anModels.length) return; // the catalog is static
+    const s = await (await fetch("/api/analysis")).json();
+    this.anModels = s.models;
+    this.anMode = s.mode;
+    this.anThinkingBudget = s.thinking_budget;
+    this.anDepth = s.depth;
+    this.anMultipv = s.multipv;
+    this.anModel = s.models.includes(s.default_model) ? s.default_model : s.models[0] || "";
+  },
+  // What the button will run, said plainly. These are not settings — there is no route that
+  // accepts either back — but a button that spends money should not be silent about the terms
+  // it spends it on.
+  get anRunLabel() {
+    if (!this.anMode) return "";
+    return `${this.anMode} arm · ${this.anThinkingBudget.toLocaleString()} thinking tokens`;
+  },
+  // The answer for the position on the board, if it has one. Keyed by fen rather than held
+  // in one slot so that walking away from a position and back does not lose what was paid for.
+  get anAnswer() {
+    return this.anExplains[this.anFen] || null;
+  },
+  // Run the current prompt and the current tools on the position on the board. This is the
+  // one button in the viewer that spends money, so it never fires on navigation.
+  //
+  // The answer arrives as a stream of NDJSON events rather than one response, because the
+  // position is a dozen sequential round-trips over ~40 s: `start` carries the line and the
+  // prompt before the model has been called at all, each `round` carries the calls made so
+  // far, and `done` carries the answer. Read line by line off the body reader — the events
+  // are small and the boundary is a newline, so there is nothing here worth a library.
+  async explain() {
+    const fen = this.anFen;
+    if (!fen || this.anExplaining) return;
+    this.anExplaining = true;
+    this.anTab = "explain";
+    // A re-run replaces the trace rather than appending to it — the old rounds were about a
+    // different call, even though they were about the same position.
+    this.anExplains[fen] = {};
+    // Rooted at the position being explained, and empty until the line arrives: switching to
+    // the tab mid-answer should show that board, not the game behind it.
+    this.anSessions.explain = {root: {fen, children: []}, path: [], headers: {}};
+    try {
+      const res = await fetch("/api/analysis/explain", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({fen, model: this.anModel}),
+      });
+      if (!res.ok) throw new Error(await res.text());
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      for (;;) {
+        const {value, done} = await reader.read();
+        buffer += decoder.decode(value || new Uint8Array(), {stream: !done});
+        const lines = buffer.split("\n");
+        buffer = lines.pop(); // the tail is a partial line until the next chunk
+        for (const line of lines) {
+          if (line.trim()) this.anEvent(fen, JSON.parse(line));
+        }
+        if (done) break;
+      }
+    } catch (e) {
+      this.anExplains[fen] = {...(this.anExplains[fen] || {}), error: String(e.message || e)};
+    } finally {
+      this.anExplaining = false;
+    }
+  },
+  // One event off the stream, folded into the answer for `fen`. Keyed by fen throughout, so
+  // an answer that lands after you have walked on still goes where it belongs.
+  anEvent(fen, ev) {
+    const at = (this.anExplains[fen] = this.anExplains[fen] || {});
+    if (ev.event === "start") {
+      Object.assign(at, {fen, prompt_sent: ev.prompt_sent, playout: ev.playout,
+                         character: ev.character});
+      // The line becomes the Explanation tab's board as soon as it exists — before the model
+      // has said anything about it, which is the part worth reading while you wait.
+      this.anSeedExplain(fen, ev.playout);
+    } else if (ev.event === "round") {
+      // `calls` is cumulative (see inference.OnRound), so this round's own are the tail past
+      // everything already attributed. Cumulative is the right thing on the wire — a consumer
+      // that misses an event is not left with a hole — and the delta is the right thing to
+      // show, because a call belongs to the round that made it.
+      const rounds = at.rounds || [];
+      const seen = rounds.reduce((n, r) => n + r.calls.length, 0);
+      at.rounds = [...rounds, {
+        n: ev.n,
+        secs: ev.secs,
+        thoughts: ev.thoughts || "",
+        text: ev.text || "",
+        calls: (ev.calls || []).slice(seen),
+      }];
+      // Follow the newest round. After the render, or it scrolls to where the pane was.
+      this.$nextTick(() => {
+        const pane = this.$refs.anTrace;
+        if (pane) pane.scrollTop = pane.scrollHeight;
+      });
+    } else if (ev.event === "error") {
+      at.error = ev.error;
+    } else if (ev.event === "done") {
+      Object.assign(at, {text: ev.text, meta: ev.meta, secs: ev.secs,
+                         sections: sectionsOf(ev.text)});
+    }
+  },
+  // Build the Explanation tab's board: the explained position, with the line the model was
+  // given already played onto it. Through the same importer the paste box uses, so a fork
+  // arrives as a variation rather than being flattened by a second walker written here.
+  //
+  // From here it is an ordinary analysis board — move a piece and you are in your own
+  // variation of the model's line, and the game you pasted has not moved.
+  // Both lines, when there are two. `get_best_moves` names a second move whenever one is
+  // playable and `get_critical_line` hands over its line as well, so the board the answer is
+  // read against has to carry both — the alternative merges in as a sibling of the first
+  // move, which is exactly what it is.
+  async anSeedExplain(fen, line) {
+    const pgns = [line?.lichess_pgn, line?.second_lichess_pgn].filter(Boolean);
+    if (!pgns.length) return;
+    const root = {fen, children: []};
+    for (const pgn of pgns) {
+      try {
+        const res = await fetch("/api/analysis/import", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({text: pgn}),
+        });
+        if (!res.ok) continue;
+        const got = await res.json();
+        if (got.fen !== fen) continue; // a line for some other position is not this board's
+        this.anMerge(root, got.moves || []);
+      } catch {
+        // A line that could not be seeded leaves the other one, and at worst an empty board
+        // at the right position — still the position the explanation is about. Not a banner.
+      }
+    }
+    if (!root.children.length) return;
+    this.anSessions.explain = {root, path: [], headers: {}};
+    if (this.anTab === "explain") this.anAfterMove();
+  },
+  // Graft a subtree onto a node, following moves that are already there instead of
+  // duplicating them — the same rule `anPlay` follows for a single move. The two lines share
+  // their forks and rejoin constantly, so merging rather than appending is what keeps one
+  // position one node.
+  anMerge(node, moves) {
+    for (const m of moves) {
+      if (!node.children) node.children = [];
+      let at = node.children.findIndex((k) => k.uci === m.uci);
+      if (at < 0) {
+        node.children.push({...m, children: []});
+        at = node.children.length - 1;
+      }
+      this.anMerge(node.children[at], m.children || []);
+    }
+  },
+  // Which ply of the explained line is on the board, so the line can be read against it.
+  // Matched by fen rather than by index: the rows include the fork lines, and their moves are
+  // variations in this tree rather than positions along one list.
+  anAtLine(row) {
+    return Boolean(row?.fen) && row.fen === this.anFen;
+  },
+  // Walk the Explanation board to a ply of the line. The line is already the tree, so this is
+  // a lookup rather than a replay — and a row whose position is not in the tree (there is no
+  // such row today) simply does not move the board.
+  anGotoLine(row) {
+    if (this.anTab !== "explain" || !row?.fen) return;
+    const at = this.anFindFen(row.fen);
+    if (at) this.anGoto(at);
+  },
+  // Cost/latency for one answer, as far as the provider reported it.
+  anCost(r) {
+    const t = r?.meta?.thinking_tokens;
+    return r?.secs ? `${r.secs}s` + (t ? ` · ${t} thinking tokens` : "") : "";
+  },
+  // How the position reads, which is what decided the note in its prompt. `clear` and
+  // `unknown` are the bands the note itself stays silent on, so they show as a dash.
+  anCharLabel(r) {
+    const c = r?.character;
+    if (!c) return "";
+    const choice = {forced: "one move", open: "several moves"}[c.choice] || "—";
+    return `${c.calculation} · ${choice}`;
+  },
+  // The trace of the answer on the board: every round, in order, with the calls it made.
+  // Present while the answer is being written and kept afterwards — it is the record of how
+  // the answer was reached, and it is not reconstructible from the answer.
+  get anTrace() {
+    return this.anAnswer?.rounds || [];
+  },
+  anTraceFoot() {
+    const rounds = this.anTrace;
+    if (!rounds.length) return "";
+    const calls = rounds.reduce((n, r) => n + r.calls.length, 0);
+    return `${rounds.length} round(s) · ${calls} call(s) · ${rounds[rounds.length - 1].secs}s`;
+  },
+  // One call as `name(args)`. The arguments are the whole point of a checking call — whether
+  // the model asked about the board in front of it or one four plies out — so they are not
+  // hidden behind an expander.
+  anCallLabel(call) {
+    return `${call.name}(${this.toolArgs(call.args)})`;
+  },
+  anLineFoot(r) {
+    const p = r?.playout;
+    return p ? `${p.n_plies} plies · ${STOPPED[p.stopped] || p.stopped}` : "";
+  },
+  anSecondFoot(r) {
+    const p = r?.playout;
+    return p?.second_n_plies
+      ? `${p.second_n_plies} plies · ${STOPPED[p.second_stopped] || p.second_stopped}`
+      : "";
+  },
+  // The move a line opens with, for the heading over it. Read off the line rather than kept
+  // beside it: the first ply *is* the move, and a second copy could disagree with it.
+  anLineFirst(rows) {
+    return (rows || []).find((p) => p.kind === "ply")?.san || "the best move";
+  },
+  // Nodes are matched by fen across the two libraries that write them — python-chess for an
+  // imported line, chess.js for a move played here. They agree, including on the awkward
+  // part: both write the en-passant square only when the capture is actually available. A
+  // library that wrote it unconditionally would make half these lookups miss.
+  anFindFen(fen) {
+    let found = null;
+    const walk = (node, path) => {
+      if (node.fen === fen) {
+        found = path;
+        return true;
+      }
+      return (node.children || []).some((k, i) => walk(k, [...path, i]));
+    };
+    if (this.anRoot) walk(this.anRoot, []);
+    return found;
   },
 
   async setPage(page, view) {
     this.page = page;
     this.resetPlayout();
-    if (page === "playground") {
-      await this.loadPlayground();
+    if (page === "analysis") {
+      await this.loadAnalysis();
+      // The board is built here, on the first visit, rather than at init: its container is
+      // hidden until now and cm-chessboard would measure a 0x0 element.
+      this.$nextTick(() => {
+        if (this.anRoot) this.anMount();
+      });
       return;
     }
     if (page === "fen") {

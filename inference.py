@@ -28,12 +28,38 @@ class Generation(TypedDict):
     meta: dict[str, object]
 
 
+# Called once per completed tool round with `(round number, what that round produced)`:
+#
+#   calls    every call made so far, in `_tool_calls`' shape — name, args, and the response
+#            it got back. Cumulative rather than incremental, so a consumer that misses one
+#            is not left with a hole; it is a handful of small dicts and costs nothing to
+#            re-send.
+#   text     the visible prose this round wrote, if any. A tool round usually emits a call
+#            and little else, but a model that is narrating writes here as it goes.
+#   thoughts this round's thought summary — the reasoning that produced the call.
+#
+# The last two are what a caller shows while a position is still being worked out. They are
+# per round rather than per token: one round is one non-streamed request, so this is as fine
+# as the generation gets without switching the loop to `generate_content_stream`, which would
+# mean reassembling a response object the loop depends on the exact shape of.
+#
+# A per-call argument rather than the module-global `ROUND_HOOK` below, which is a debugging
+# escape hatch and cannot be used by anything concurrent: the viewer serves requests on a
+# thread pool, and two positions in flight would overwrite each other's hook. This one lives
+# on the call, so it belongs to the position that passed it.
+OnRound = Callable[[int, dict[str, object]], None]
+
+
 class Engine(Protocol):
     """A loaded model that turns chat messages into a `Generation`.
 
     `tools` are plain Python callables the model may call before answering. Only the API
     providers support them — `MLXEngine.generate` refuses rather than ignores — and they are
-    passed by `generate.py --mode tool` and by the viewer's playground."""
+    passed by `generate.py --mode tool` and by the viewer's Explain button.
+
+    `on_round` is how a caller watches a tool position as it happens rather than after it: a
+    position is a dozen sequential round-trips over ~40 s, so the difference between a
+    progress display and a spinner is whether this is passed."""
 
     model_id: str
     provider: str
@@ -42,6 +68,7 @@ class Engine(Protocol):
     def generate(
         self, messages: list[dict], tools: "list[Callable] | None" = None,
         max_tokens_per_position: "int | None" = None,
+        on_round: "OnRound | None" = None,
     ) -> Generation: ...
 
 
@@ -67,9 +94,14 @@ class MLXEngine:
     def generate(
         self, messages: list[dict], tools: "list[Callable] | None" = None,
         max_tokens_per_position: "int | None" = None,
+        on_round: "OnRound | None" = None,
     ) -> Generation:
         from mlx_lm import stream_generate
 
+        # Accepted and ignored: a local model has no tools, so it has no rounds to report.
+        # Refusing it instead would make every caller special-case the provider to watch a
+        # position it can already watch on the one path where rounds exist.
+        del on_round
         if tools:
             # Refused rather than ignored: silently dropping the tools would return an answer
             # to a prompt that told the model to call one, which reads as a model failure.
@@ -304,7 +336,8 @@ class GeminiEngine:
         return cfg.model_copy(update=update)
 
     def _tool_loop(self, contents: str, cfg: "types.GenerateContentConfig", budget: int,
-                   rounds: int) -> "tuple[object, list, dict[str, int]]":
+                   rounds: int, on_round: "OnRound | None" = None,
+                   ) -> "tuple[object, list, dict[str, int]]":
         """Drive the tool-calling loop ourselves, with a cap on the whole position.
 
         The SDK's automatic function calling cannot do this. Its only bound is a round count,
@@ -419,6 +452,20 @@ class GeminiEngine:
             turns.append(response.candidates[0].content)
             turns.append(types.Content(role="user", parts=replies))
             history.extend(turns[-2:])
+            if on_round:
+                # After the extend, so the round's calls arrive with the answers they got
+                # rather than a round behind them. Guarded because a watcher is a display and
+                # a display must not be able to fail a position — a browser that has closed
+                # the connection raises here, and the model is still mid-answer.
+                answer, thoughts = _split_parts(response)
+                try:
+                    on_round(
+                        round_no + 1,
+                        {"calls": _tool_calls(history), "text": answer,
+                         "thoughts": thoughts},
+                    )
+                except Exception:  # noqa: BLE001 - see above
+                    on_round = None
             if _spent(used) >= budget:
                 used["capped"] = 1     # the allowance ran out, not the model finishing
                 break
@@ -492,6 +539,7 @@ class GeminiEngine:
     def generate(
         self, messages: list[dict], tools: "list[Callable] | None" = None,
         max_tokens_per_position: "int | None" = None,
+        on_round: "OnRound | None" = None,
     ) -> Generation:
         from google.genai import types
 
@@ -523,7 +571,7 @@ class GeminiEngine:
                 contents, cfg,
                 max_tokens_per_position or self.max_tokens_per_position
                 or config.MAX_TOKENS_PER_POSITION,
-                config.MAX_TOOL_ROUNDS
+                config.MAX_TOOL_ROUNDS, on_round,
             )
         else:
             response = self._client.models.generate_content(
@@ -545,8 +593,10 @@ class GeminiEngine:
             gen["meta"]["output_tokens"] = used.get("output", 0)
             # Summed like the rest. It was not, and so reported the *last round's* cached
             # tokens against the *position's* input: 4% of input, where summing the same twelve
-            # requests gives 22%. The recorded runs predate this and carry the understated
-            # figure, so any cost conclusion drawn from them was drawn from a single round.
+            # requests gives 22%. The four `20260814_*` runs predate this and carry the
+            # understated figure — 2.0-5.7% of input, one round's worth — against 9.7-19.5%
+            # across the four `20260819_*` runs that were summed. Any cost conclusion drawn
+            # from the older four was drawn from a single round.
             gen["meta"]["cached_tokens"] = used.get("cached", 0)
             gen["meta"]["tool_rounds"] = len(history) // 2
             gen["meta"]["round_secs"] = used.get("api_secs")

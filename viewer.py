@@ -23,27 +23,36 @@ The JSON API:
   - GET /api/metrics?type=<t>    -> per-model metrics table for puzzles|positions
   - GET /api/positions?type=<t>  -> the deduped rows (with generations + engine blocks)
   - GET /api/playout?fen=<fen>   -> the position's quiet line, computed per request
-  - GET /api/playground          -> the playground's datasets, models and modes
-  - GET /api/playground/positions?dataset=<d>&limit=<n> -> that dataset's positions
-  - POST /api/playground/run     -> {fen, model, mode} -> one model answer (see below)
+  - GET /api/analysis            -> the analysis board's models, and what Explain runs
+  - POST /api/analysis/import    -> {text} -> a pasted FEN or PGN as a move tree
+  - GET /api/analysis/eval?fen=<fen> -> Stockfish's top lines for one position
+  - POST /api/analysis/explain   -> {fen, model} -> one model answer, streamed (see below)
 
-`/api/playout` and the playground's `run` both drive the engines live, and
-`/api/playground/positions` reads a dataset off disk per request. Everything else is built
-once at startup and served from memory.
+`/api/playout`, `/api/analysis/eval` and `explain` all drive the engines live. Everything
+else is built once at startup and served from memory.
 
-The playground is the exception to "the viewer only reads": `/api/playground/run` calls the
-Gemini API. It runs the playout prompt over a dataset a few positions at a time — the prompt
-is composed here per position (prompt.playout_prompt) rather than sent from the browser,
-because it depends on how the position reads, and the exact text is returned alongside the
-answer so what is reviewed is never a reconstruction. Nothing is graded and nothing is
-written to disk; a prompt worth keeping graduates to a real run.py run.
+The analysis board is a board and nothing more: no dataset, no run, no grading — you paste
+a FEN or a PGN, walk it (variations and all), and read Stockfish beside it. Its move tree
+lives in the browser; this side only parses the paste, evaluates a position, and answers
+the Explain button.
+
+That button is the exception to "the viewer only reads": `/api/analysis/explain` calls the
+Gemini API with the current prompt and the current tools, on whatever position is on the
+board. It runs the tool arm at the workers' own thinking budget and offers no dial for
+either — the answer is meant to be the harness's answer for this position, not a variant of
+it (see EXPLAIN_MODE). It answers as an NDJSON stream, a line per event, because the ~40 s a
+tool position takes is a dozen round-trips and watching them is better than a spinner. The
+prompt is composed here (prompt.playout_prompt) rather than sent
+from the browser, because it depends on how the position reads, and the exact text is
+returned alongside the answer so what is reviewed is never a reconstruction. Nothing is
+graded and nothing is written to disk.
 
 Usage: uv run viewer.py [--port P]
 """
 
 import argparse
+import io
 import json
-import random
 import threading
 import time
 import webbrowser
@@ -53,6 +62,7 @@ from typing import cast
 from urllib.parse import parse_qs, quote, urlparse
 
 import chess
+import chess.pgn
 
 import config
 import engines
@@ -137,49 +147,45 @@ def _with_lichess(tree: dict[str, object]) -> dict[str, object]:
     return tree
 
 
-# --- prompt playground -----------------------------------------------------
+# --- the Explain button ------------------------------------------------------
 # Loaded engines, kept between requests: a genai.Client sets up a connection pool, and the
-# playground fires one request per position. Only gemini aliases are allowed through — an
-# mlx alias would pull a multi-GB local model into the viewer process on a button press.
-_pg_engines: dict[tuple[str, str], inference.Engine] = {}
-_pg_lock = threading.Lock()
+# button fires one request per press. Only gemini aliases are allowed through — an mlx alias
+# would pull a multi-GB local model into the viewer process on a button press.
+_explain_engines: dict[str, inference.Engine] = {}
+_explain_lock = threading.Lock()
 
-PLAYGROUND_MODEL = "gemini-flash"
+EXPLAIN_MODEL = "gemini-flash"
 
-# How hard the model may think, on top of the prompt. "auto" is the harness default (the
-# dynamic budget, uncapped); the rest are the API's own levels, offered because a shorter
-# chain of thought is one of the few levers on a model that reasons its way past the line it
-# was given and invents moves. Lowercase here and uppercased at the API — this is UI.
-PLAYGROUND_THINKING = ("auto", *(lvl.lower() for lvl in inference.THINKING_LEVELS))
-
-# The experiment, and its control.
-#   tool - the note, the two engine callables it must call, and the two checkers it may
-#   off  - the harness's own prompt: no note, no line, no tools, and the number every
-#          committed run was produced with, so it is what `tool` has to beat
-# Two arms between these were removed on 2026-08-11 — `inline`, which pasted the line into
-# the prompt, and `hint`, the note with no line.
-PLAYGROUND_MODES = ("tool", "off")
+# The button runs the tool arm and only the tool arm, at the workers' own thinking budget —
+# `generate.py --mode tool --thinking <config.DEFAULT_THINKING_BUDGET>`, which is what every
+# committed tool run was produced with. There is deliberately no dial for either.
+#
+# Both used to be selectors here, from when this page was a place to compare arms. That is
+# `generate.py`'s job — it runs them over a dataset and scores the result, which is the only
+# way a comparison means anything. What is wanted from a button on a board is the answer the
+# harness would give for this position, and a dial that can silently make it a different
+# answer is the one thing that stops it being that.
+EXPLAIN_MODE = "tool"
 
 
-def _pg_engine(alias: str, thinking: str) -> inference.Engine:
-    """The loaded engine for an alias at a thinking level, cached on both.
+def _explain_engine(alias: str) -> inference.Engine:
+    """The loaded engine for an alias, built the way a worker builds one.
 
-    Keyed on the level as well as the alias because the level is baked into the engine at
-    construction; sharing one engine across levels would silently run every card at whichever
-    level happened to be selected first."""
-    key = (alias, thinking)
-    with _pg_lock:
-        if key not in _pg_engines:
-            level = cast(
-                "inference.ThinkingLevel | None",
-                thinking.upper() if thinking != "auto" else None,
+    Same thinking budget and same position-wide token ceiling as `generate.py`, because the
+    point of the button is that the answer is the harness's answer. Cached per alias: the
+    thinking settings are fixed, so there is nothing else for the key to carry."""
+    with _explain_lock:
+        if alias not in _explain_engines:
+            engine = inference.load_engine(
+                alias, thinking_budget=config.DEFAULT_THINKING_BUDGET
             )
-            _pg_engines[key] = inference.load_engine(alias, level)
-        return _pg_engines[key]
+            engine.max_tokens_per_position = config.MAX_TOKENS_PER_POSITION  # type: ignore[attr-defined]
+            _explain_engines[alias] = engine
+        return _explain_engines[alias]
 
 
-def _pg_models() -> list[str]:
-    """The aliases the playground will run: the API-backed ones."""
+def _explain_models() -> list[str]:
+    """The aliases the Explain button will run: the API-backed ones."""
     return sorted(a for a, s in config.MODELS.items() if s["provider"] == "gemini")
 
 
@@ -191,10 +197,109 @@ def _validate_fen(fen: str) -> None:
     Stockfish does not reject those, it *crashes*, taking the shared engine process down with
     it and failing every request after. python-chess's `is_valid` catches the whole family,
     so the check happens here, before anything reaches the engine. Only relevant since the
-    playground began accepting pasted positions; a dataset FEN came from a real game."""
+    analysis board began accepting pasted positions; a dataset FEN came from a real game."""
     board = chess.Board(fen)  # ValueError on unparseable
     if not board.is_valid():
         raise ValueError(f"not a legal position ({board.status()!r})")
+
+
+# --- pasted FEN / PGN --------------------------------------------------------
+# What the analysis board is handed, turned into the tree it walks. A *tree*, not a move
+# list, because a PGN's variations are half the reason to open one — python-chess keeps them
+# (`node.variations`, mainline first) and dropping them here would make the board's own
+# branching the only branching it can show.
+#
+# Depth caps and the like are not this side's business: the browser owns the tree once it has
+# it. The two things that are — that Stockfish is never handed a position that crashes it,
+# and that a 40 MB paste is not parsed — are enforced here and only here.
+_MAX_IMPORT_BYTES = 4_000_000
+
+# Headers worth showing above the board. The full set is noise (every PGN carries seven tags,
+# most of them "?"), and the file is not being catalogued here — it is being read.
+_PGN_HEADERS = ("Event", "Site", "Date", "Round", "White", "Black", "Result", "WhiteElo",
+                "BlackElo", "Opening", "TimeControl")
+
+
+def _move_tree(game: chess.pgn.Game) -> list[dict[str, object]]:
+    """A parsed game's variations as nested {san, uci, fen, number, white, comment, children}.
+
+    Iterative rather than recursive: nesting depth here is the *game's* length, and a
+    correspondence game or a deeply annotated study would recurse past the interpreter's limit
+    and answer a paste with a 500. Each node carries the fen after its move, so the browser
+    can jump to any node without replaying to it, and the move number of the move itself,
+    which is the position *before* — the one thing the child's fen no longer knows."""
+    children: list[dict[str, object]] = []
+    # Each frame is a parsed node, the board after it, and the list its children belong in.
+    stack: list[tuple[chess.pgn.GameNode, chess.Board, list[dict[str, object]]]] = [
+        (game, game.board(), children)
+    ]
+    while stack:
+        node, board, out = stack.pop()
+        for child in node.variations:
+            move = child.move
+            if move is None or move not in board.legal_moves:
+                continue  # a torn PGN loses its tail, not the whole paste
+            after = board.copy(stack=False)
+            entry: dict[str, object] = {
+                "san": board.san(move),
+                "uci": move.uci(),
+                "number": board.fullmove_number,
+                "white": board.turn == chess.WHITE,
+                "comment": child.comment.strip(),
+                "nags": sorted(child.nags),
+                "children": [],
+            }
+            after.push(move)
+            entry["fen"] = after.fen()
+            out.append(entry)
+            stack.append((child, after, cast(list, entry["children"])))
+    return children
+
+
+def _import_game(text: str) -> dict[str, object]:
+    """A pasted FEN or PGN as {fen, headers, moves} — the root position and its move tree.
+
+    A FEN first, because `read_game` accepts one as a headerless game with no moves and would
+    swallow the "is this even a game?" question along with it. Anything that is neither parses
+    as a game with no moves and no setup, which is what the ValueError reports."""
+    text = text.strip()
+    if not text:
+        raise ValueError("nothing to import")
+    try:
+        board = chess.Board(text)
+    except ValueError:
+        pass
+    else:
+        _validate_fen(board.fen())
+        return {"fen": board.fen(), "headers": {}, "moves": []}
+    game = chess.pgn.read_game(io.StringIO(text))
+    if game is None:
+        raise ValueError("not a FEN or a PGN")
+    try:
+        board = game.board()
+    except ValueError as e:
+        raise ValueError(f"unplayable PGN setup: {e}") from e
+    moves = _move_tree(game)
+    if not moves and "FEN" not in game.headers:
+        raise ValueError("not a FEN or a PGN")
+    _validate_fen(board.fen())
+    return {
+        "fen": board.fen(),
+        # An unreadable move does not fail the paste — python-chess stops that line and
+        # returns what it had, which is usually most of a game and worth reading. But it
+        # stops *silently*, and a game that ends twelve moves early looks like a game that
+        # ended, so what it could not read is reported alongside what it could.
+        "errors": [str(e) for e in game.errors],
+        # A PGN's seven-tag roster is mandatory, so an unknown value is written rather than
+        # omitted — "?" for a name, "????.??.??" for a date. Those are absences, and showing
+        # them above the board would be showing nothing in a way that looks like something.
+        "headers": {
+            k: v
+            for k in _PGN_HEADERS
+            if (v := game.headers.get(k, "").strip()) and v.strip("?.-*")
+        },
+        "moves": moves,
+    }
 
 
 def _attach_engines(row: dict[str, object]) -> dict[str, object]:
@@ -740,73 +845,91 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
             except (FileNotFoundError, SystemExit) as e:
                 self._json({"error": str(e)})
 
-        def _pg_positions(self, query: dict[str, list[str]]) -> None:
-            """The first `limit` positions of one dataset, as the playground lists them.
-
-            Read straight from the dataset rather than the consolidated collections: the
-            playground runs a *dataset*, and those are deduped across datasets by fen."""
-            name = query.get("dataset", [""])[0]
+        def _import(self, body: dict[str, object]) -> None:
+            """A pasted FEN or PGN as the board's move tree. A bad paste is a 400 carrying
+            the reason: it is a typed field, and "not a FEN or a PGN" is the answer to it."""
             try:
-                limit = int(query.get("limit", ["10"])[0])
-            except ValueError:
-                limit = 10
-            limit = max(1, limit)
-            # `random` reads the dataset whole and samples, unseeded: the point of it is that
-            # two runs see different positions, so the prompt is judged on the dataset rather
-            # than on the handful at the top of it.
-            pick = query.get("pick", ["first"])[0]
-            try:
-                rows = list(
-                    registry.iter_dataset(name, None if pick == "random" else limit)
-                )
+                self._json(_import_game(str(body.get("text", ""))))
             except ValueError as e:
-                self._send(404, str(e).encode(), "text/plain")
-                return
-            if pick == "random" and len(rows) > limit:
-                rows = random.sample(rows, limit)
-            self._json(
-                {
-                    "dataset": name,
-                    "rows": [
-                        {
-                            "position_id": r["position_id"],
-                            "fen": r["fen"],
-                            "side_to_move": r["side_to_move"],
-                            # For a puzzle this is the solution's first move; for a game position
-                            # the move actually played. Shown so an answer can be eyeballed
-                            # without opening the position anywhere else.
-                            "expected_san": r["move_played_san"],
-                            "expected_uci": r["move_played_uci"],
-                        }
-                        for r in rows
-                    ],
-                }
-            )
+                self._send(400, str(e).encode(), "text/plain")
 
-        def _pg_run(self, body: dict[str, object]) -> None:
+        def _analysis_eval(self, query: dict[str, list[str]]) -> None:
+            """Stockfish's top lines for one position — the analysis board's engine pane.
+
+            Recomputed per request and never stored: the board's positions are pasted, so
+            there is nothing to have precomputed them against. Depth and multi-PV are clamped
+            for the same reason `_playout` clamps its numbers — they are engine work, and a
+            depth of 90 from a hand-edited URL is not a display setting but an hour of it."""
+            fen = query.get("fen", [""])[0]
+
+            def number(name: str, default: int, lo: int, hi: int) -> int:
+                try:
+                    return min(max(int(query.get(name, [""])[0]), lo), hi)
+                except ValueError:
+                    return default
+
+            depth = number("depth", engines.ANALYSIS_DEPTH, 1, 24)
+            multipv = number("multipv", engines.ANALYSIS_MULTIPV, 1, 5)
+            try:
+                _validate_fen(fen)  # an illegal-but-parseable position crashes Stockfish
+                got = engines.sf_analysis(fen, depth=depth, multipv=multipv)
+            except ValueError as e:
+                self._send(400, f"bad fen: {e}".encode(), "text/plain")
+                return
+            except (FileNotFoundError, SystemExit) as e:
+                self._json({"error": str(e)})
+                return
+            # The eval bar reads a win chance, not centipawns, and it is this side's curve
+            # (metrics.win_percent, via playout) rather than a second one written in JS —
+            # two curves over the same eval would disagree in the middle of the board.
+            got["win"] = playout.search_win(got["eval"])
+            for line in cast(list, got["lines"]):
+                line["win"] = playout.search_win(line["eval"])
+            self._json(got)
+
+        def _open_stream(self) -> None:
+            """Begin an NDJSON stream: one JSON object per line, flushed as it is produced.
+
+            No Content-Length, so the body runs to connection close — which is what the
+            server's HTTP/1.0 gives us without hand-rolling chunked encoding, and is all a
+            `fetch` reader needs. `X-Accel-Buffering` is for the proxy nobody is running yet;
+            it costs a header and saves finding out the hard way."""
+            self.send_response(200)
+            self.send_header("Content-Type", "application/x-ndjson")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Accel-Buffering", "no")
+            self.end_headers()
+
+        def _event(self, obj: dict[str, object]) -> None:
+            """One line of the stream. Flushed immediately: buffering a progress event until
+            the response ends is the same as not sending it."""
+            self.wfile.write(json.dumps(obj).encode() + b"\n")
+            self.wfile.flush()
+
+        def _explain(self, body: dict[str, object]) -> None:
             """One position through one model, on a prompt composed from that position.
+
+            Streamed rather than returned, because a tool position is a dozen sequential
+            round-trips over ~40 s and the rounds are the interesting part of the wait. The
+            events are `start` (the prompt and the line, ready before the model is even
+            called), `round` (each completed tool round, cumulative), then exactly one of
+            `done` or `error`.
 
             The prompt is built here rather than sent from the browser: it depends on facts
             only this side has, and `prompt_sent` is then the authoritative record of what
-            the model was given rather than a reconstruction that could disagree with it."""
+            the model was given rather than a reconstruction that could disagree with it.
+
+            The arm and the thinking budget are not read from the body at all — see
+            EXPLAIN_MODE. The model is, because which model answers is the question a person
+            standing at a board actually has."""
             fen = str(body.get("fen", ""))
-            alias = str(body.get("model") or PLAYGROUND_MODEL)
-            mode = str(body.get("mode") or "tool")
-            thinking = str(body.get("thinking") or "auto")
+            alias = str(body.get("model") or EXPLAIN_MODEL)
             spec = config.MODELS.get(alias)
             if spec is None or spec["provider"] != "gemini":
                 self._json({"error": f"{alias!r} is not an API-backed model alias"})
                 return
-            if mode not in PLAYGROUND_MODES:
-                self._json({"error": f"unknown mode {mode!r}"})
-                return
-            if thinking not in PLAYGROUND_THINKING:
-                self._json({"error": f"unknown thinking level {thinking!r}"})
-                return
             try:
-                # Built in every mode including `off`, so the card's reading of the position
-                # is comparable across arms. Seconds of engine work against the ~40 s the
-                # model then spends in `tool`.
+                # Seconds of engine work against the ~40 s the model then spends.
                 _validate_fen(fen)
                 got = playout.bundle(fen)
             except ValueError as e:
@@ -818,17 +941,10 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
             except Exception as e:  # noqa: BLE001 - an engine fault is one card, not the run
                 self._json({"error": f"{type(e).__name__}: {e}"})
                 return
-            # Built in every mode too — the playout tab is how you read the answer against the
-            # line the model was *not* given.
             moves_text = str(cast(dict, got["moves"])["text"])
             text = str(got["line"])
             reading = cast(dict, got["character"])
-            if mode == "off":
-                # Through build_messages, the same call run.py makes, so the baseline arm is
-                # byte-identical to a real run by construction rather than by inspection.
-                sent = str(prompt.build_messages(fen)[0]["content"])
-            else:
-                sent = prompt.playout_prompt(fen, reading)
+            sent = prompt.playout_prompt(fen, reading)
             tree = cast(dict, got["tree"])
             second_tree = cast("dict | None", got["second_tree"])
             second = cast("dict | None", cast(dict, got["moves"])["second"])
@@ -848,37 +964,63 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                     if second_tree and second_tree.get("n_plies")
                     else None
                 ),
+                # The alternative's line as a graftable PGN, not just a link out. Both moves
+                # are named to the model and both lines are handed to it, so both have to
+                # reach the board it is read against — the second one arrives as a sibling of
+                # the first move, which is what it is.
+                "second_lichess_pgn": (
+                    playout.lichess_pgn(second_tree)
+                    if second_tree and second_tree.get("n_plies")
+                    else None
+                ),
+                "second_n_plies": second_tree.get("n_plies") if second_tree else None,
+                "second_stopped": second_tree.get("stopped") if second_tree else None,
                 "n_plies": tree.get("n_plies"),
                 "stopped": tree.get("stopped"),
-                "mode": mode,
                 "best_moves": moves_text,
             }
-            tools = (
-                prompt.playout_tools(fen, moves_text, text,
-                                     playout.line_moves(tree, second_tree))
-                if mode == "tool" else None
+            tools = prompt.playout_tools(
+                fen, moves_text, text, playout.line_moves(tree, second_tree)
             )
             started = time.perf_counter()
-            try:
-                gen = _pg_engine(alias, thinking).generate(
-                    [{"role": "user", "content": sent}], tools
-                )
-            except Exception as e:  # noqa: BLE001 - a rate limit or a bad key is one card
-                self._json(
-                    {
-                        "error": f"{type(e).__name__}: {e}",
-                        "prompt_sent": sent,
-                        "playout": line,
-                        "character": reading,
-                    }
-                )
-                return
-            self._json(
+            # Everything the page can show before the model has said anything — the line, the
+            # reading, the exact prompt. It is ~1.5 s of engine work against the model's ~40 s,
+            # so sending it now is most of the wait spent looking at something.
+            self._open_stream()
+            self._event(
                 {
+                    "event": "start",
+                    "fen": fen,
                     "prompt_sent": sent,
                     "playout": line,
                     "character": reading,
-                    "thinking": thinking,
+                }
+            )
+
+            def round_done(n: int, got: dict[str, object]) -> None:
+                # The round's prose as well as its calls: what is worth watching during a
+                # 40-second wait is the model working the position out, not a list of tool
+                # names. `thoughts` is its reasoning for that round, `text` anything it wrote
+                # in the open.
+                self._event(
+                    {
+                        "event": "round",
+                        "n": n,
+                        "secs": round(time.perf_counter() - started, 1),
+                        **got,
+                    }
+                )
+
+            try:
+                gen = _explain_engine(alias).generate(
+                    [{"role": "user", "content": sent}], tools, on_round=round_done
+                )
+            except Exception as e:  # noqa: BLE001 - a rate limit or a bad key is one answer
+                self._event({"event": "error", "error": f"{type(e).__name__}: {e}"})
+                return
+            self._event(
+                {
+                    "event": "done",
                     "text": gen["text"],
                     "meta": gen["meta"],
                     "secs": round(time.perf_counter() - started, 1),
@@ -886,16 +1028,27 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
             )
 
         def do_POST(self) -> None:
-            if urlparse(self.path).path != "/api/playground/run":
+            path = urlparse(self.path).path
+            route = {
+                "/api/analysis/import": self._import,
+                "/api/analysis/explain": self._explain,
+            }.get(path)
+            if route is None:
                 self._send(404, b"not found", "text/plain")
                 return
             length = int(self.headers.get("Content-Length") or 0)
+            # A pasted PGN is the only body that is ever large, and there is a size past
+            # which it is not a game but a mistake. Refused before the read, so a bad
+            # Content-Length cannot make the server buffer it.
+            if length > _MAX_IMPORT_BYTES:
+                self._send(413, b"too large", "text/plain")
+                return
             try:
                 body = json.loads(self.rfile.read(length) or b"{}")
             except json.JSONDecodeError:
                 self._send(400, b"bad json", "text/plain")
                 return
-            self._pg_run(body if isinstance(body, dict) else {})
+            route(body if isinstance(body, dict) else {})
 
         def do_GET(self) -> None:
             parsed = urlparse(self.path)
@@ -926,20 +1079,21 @@ def _make_handler() -> type[BaseHTTPRequestHandler]:
                 )
             elif parsed.path == "/api/playout":
                 self._playout(query)
-            elif parsed.path == "/api/playground":
-                puzzle_names, position_names = registry.datasets_by_type()
+            elif parsed.path == "/api/analysis":
                 self._json(
                     {
-                        "datasets": sorted(puzzle_names + position_names),
-                        "puzzle_datasets": puzzle_names,
-                        "models": _pg_models(),
-                        "default_model": PLAYGROUND_MODEL,
-                        "modes": list(PLAYGROUND_MODES),
-                        "thinking_levels": list(PLAYGROUND_THINKING),
+                        "models": _explain_models(),
+                        "default_model": EXPLAIN_MODEL,
+                        # Reported so the page can *say* what the button runs, not so it can
+                        # change it: there is no route that accepts either back.
+                        "mode": EXPLAIN_MODE,
+                        "thinking_budget": config.DEFAULT_THINKING_BUDGET,
+                        "depth": engines.ANALYSIS_DEPTH,
+                        "multipv": engines.ANALYSIS_MULTIPV,
                     }
                 )
-            elif parsed.path == "/api/playground/positions":
-                self._pg_positions(query)
+            elif parsed.path == "/api/analysis/eval":
+                self._analysis_eval(query)
             elif parsed.path == "/api/metrics":
                 if kind not in _metrics:
                     self._send(404, b"unknown type", "text/plain")
