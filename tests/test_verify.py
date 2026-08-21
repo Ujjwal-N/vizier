@@ -644,7 +644,6 @@ def test_every_recorded_argument_string_is_survivable() -> None:
         "ERROR",
         "FEN-MISMATCH",
         "OVERCALCULATING",
-        "ALREADY ANSWERED",
     }
     for position in POSITIONS:
         impl = checkers(position)
@@ -685,27 +684,69 @@ def test_unknown_motif_lists_the_ones_that_work() -> None:
 # --------------------------------------------------------------------------- the loop guards
 
 
-def test_repeat_of_an_identical_question_is_terminal() -> None:
+def test_a_pawns_list_reads_as_pawn_claims() -> None:
+    """"pawns b4, g4" splits on the comma, so only the first square keeps the word.
+
+    The bare ones already read as pawns under a colour heading; the first was the sole
+    unreadable claim in an otherwise perfect twenty-claim call until the plural was accepted."""
+    board = verify.tools(FEN, MAINLINES)[0]
+    reply = board(fen=FEN, moves="", claims="White: pawns a2, b2, c4")
+    assert reply.startswith("CONFIRMED"), reply
+    assert "unreadable" not in reply and "not a claim" not in reply, reply
+    # And a correct pawn is not echoed back, whichever way it was written.
+    assert "a2:" not in reply, reply
+
+
+def test_the_fen_must_be_the_root_not_the_position_the_moves_reach() -> None:
+    """Handing back the FEN of the position `moves` reaches is the mistake the docstring exists
+    to stop, and it is one a model makes while believing it is being helpful.
+
+    Recorded reasoning after it happened: *"That FEN-MISMATCH error from the previous call was
+    entirely my fault. I used the wrong FEN string ... Clearly, the board state didn't align."*
+    The model then "corrected" itself toward the reached position again. `fen` says where the
+    line is counted from; `moves` says which position is meant. The pair is what makes a call
+    self-contained, so the tool answers for root+moves and reports the drift rather than
+    following it.
+    """
+    root = chess.Board(FEN)
+    move = next(iter(root.legal_moves))
+    san = root.san(move)
+    reached = root.copy()
+    reached.push(move)
+
+    board = verify.tools(FEN, [])[0]
+    honest = board(fen=FEN, moves=san, claims="white to move")
+    drifted = board(fen=reached.fen(), moves=san, claims="white to move")
+
+    assert not honest.startswith("FEN-MISMATCH"), honest
+    assert drifted.startswith("FEN-MISMATCH"), drifted
+    # Reported, never obeyed: both answer for the same board, so the verdict is identical and
+    # only the note differs. A tool that followed the retyped FEN would apply `moves` twice.
+    assert drifted.endswith(honest), drifted
+
+
+def test_an_identical_question_is_answered_again_not_refused() -> None:
+    """The repeat guard was removed: a model that asks twice gets the answer twice.
+
+    Refusing it taught the model to dodge the check — recorded reasoning: *"add a dummy move to
+    force a re-evaluation"* — which changes which position is checked, so the answer stops
+    describing the claim. `verify.tools` has the full account."""
     motif = _motif()
     first = motif(fen=FEN, moves="", motif="hanging", squares="d5")
     again = motif(fen=FEN, moves="", motif="hanging", squares="d5")
-    assert again.startswith("ALREADY ANSWERED")
-    assert first in again, (
-        "the answer has to be repeated, or the model has nothing to accept"
-    )
+    assert again == first
+    assert again.startswith("CONFIRMED") or again.startswith("REFUTED"), again
 
 
-def test_repeat_guard_ignores_the_fen_the_model_retyped() -> None:
-    """Two calls differing only in a FEN that is not consulted are the same question.
-
-    `lLUnJOh8_41` looped exactly there: four calls, the same invented FEN edited between them.
-    """
+def test_the_same_question_under_a_different_fen_is_still_answered() -> None:
+    """The old guard keyed on (moves, claims) and excluded `fen`, so two calls about genuinely
+    different positions collided and one was refused as a duplicate it never was."""
     motif = _motif()
     motif(fen=FEN, moves="", motif="hanging", squares="d5")
     again = motif(
         fen="8/8/8/8/8/8/8/K6k w - - 0 1", moves="", motif="hanging", squares="d5"
     )
-    assert again.startswith("ALREADY ANSWERED")
+    assert "CONFIRMED" in again or "REFUTED" in again, again
 
 
 def test_fen_mismatch_is_reported_and_then_ignored() -> None:

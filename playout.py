@@ -902,10 +902,14 @@ def _fmt(v: object, suffix: str = "") -> str:
 def _whose(alt: Mapping[str, object]) -> str:
     """How to introduce an alternative reply in prose, by who would have played it.
 
-    `by` distinguishes "best play would have answered X" from "a weaker opponent would have
-    answered Y" — two different reasons to show a branch, and a model reading only the moves
-    cannot tell them apart. Rows written before there were two ratings carry no `by`, and for
-    those the alternative was always Stockfish's."""
+    Every alternative a freshly computed tree carries is a human reply: the line follows
+    Stockfish and `_reply` labels what maia would have played instead, one label per rating
+    ("maia 1500"), so what this returns is "a maia 1500 opponent would have played".
+
+    The `best play` branch and the untyped fallback are the shape from before the line and the
+    branches swapped places, when the line followed maia and Stockfish was the alternative. No
+    fresh tree reaches either, and no `by` is stored anywhere, so they only ever answer for a
+    tree still in memory from before that change."""
     by = alt.get("by")
     if by == "best play" or not isinstance(by, str):
         return "best play was"

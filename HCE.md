@@ -48,9 +48,17 @@ Plus hunks inside modules that stayed:
 
 **Not removed, and must not be** — these look like HCE machinery and are not:
 
-- `engines._MAIA_LOCK`, `engines._SF_LOCK` (reentrant), and the locking inside
-  `sf_position` / `sf_multipv_moves` / `sf_white_eval`. Added for HCE's threaded server,
-  but `viewer.py`'s playground is threaded too and drives the same module globals.
+- `engines._MAIA_LOCK` and the locking inside `maia_moves`. maia is one shared loaded model
+  behind that lock; `viewer.py`'s playground is threaded and drives the same module global, so
+  the lock is load-bearing independently of HCE.
+- `engines._sf_local` (a `threading.local()`) and the `_sf_get_engine()` / `_sf_multipv_engine()`
+  accessors that `sf_position` / `sf_multipv_moves` / `sf_white_eval` / `sf_top_evals` go
+  through. Stockfish concurrency is handled by giving each thread its own engine process rather
+  than by serialising a shared one — there is no Stockfish lock and never has been. **Note for
+  anyone rebuilding from this document:** `_SF_LOCK` does not exist in this repository and does
+  not appear anywhere in `engines.py`'s history (`git log -S"_SF_LOCK" -- engines.py` is empty).
+  Where §4's snippets below write `with _SF_LOCK:`, read `engine = _sf_get_engine()` instead;
+  the correction is spelled out at the `sf_static_eval` snippet.
 - `maia_moves(fen, elo)` — the `elo` parameter is what lets `playout.py` ask at a second
   rating cheaply.
 - `sf_position(fen, wdl=False)` — halves the call cost for `playout.py`.
@@ -568,7 +576,7 @@ def sf11_close() -> None:
 ### The modern-side companions
 
 `sf_static_eval` — the NNUE static score, so the comparison in the UI is static-vs-static.
-Takes the shared `_SF_LOCK`:
+It goes through the shared thread-local engine, exactly like `sf_position` and `sf_white_eval`:
 
 ```python
 def sf_static_eval(fen: str) -> "float | None":
@@ -577,17 +585,26 @@ def sf_static_eval(fen: str) -> "float | None":
     The modern counterpart to sf11_terms: same question (what is this position worth before
     any search?), answered by the net instead of by hand-written terms. hce.py shows the two
     side by side, so the comparison has to be static-vs-static — `eval`, never `go`."""
-    with _SF_LOCK:
-        engine = _sf_get_engine()
-        engine.set_fen_position(fen)
-        return engine.get_static_eval()
+    engine = _sf_get_engine()
+    engine.set_fen_position(fen)
+    return engine.get_static_eval()
 ```
+
+**Corrected against the current repo.** An earlier draft of this snippet wrapped the body in
+`with _SF_LOCK:` and argued about contention on a shared Stockfish process. There is no such
+lock — `engines.py` gives each thread its own engine via `_sf_local` / `_sf_get_engine()`, so a
+caller on the HCE server's thread never contends with a playout worker in the first place. The
+intent the lock was standing in for is preserved by the thread-local: one static eval must not
+observe another thread's `set_fen_position`.
 
 `sf_search_moves` — a searched eval for every legal move from one multi-PV search, roughly
 20x cheaper than searching each resulting position separately, at the cost of the tail
-lines getting less effort than the principal one. **Its own engine process and lock**: a
-full-width search costs seconds where a static eval costs milliseconds, and behind the
-shared `_SF_LOCK` it would stall every interactive request for the duration.
+lines getting less effort than the principal one. **Its own engine process**, separate from the
+thread-local one: a full-width search costs seconds where a static eval costs milliseconds, and
+sharing one process per thread between the two would put an interactive static eval behind a
+multi-second search on the same thread. (The `_SF_ALLMOVES_LOCK` in the snippet below was in the
+original HCE code, guarding that single extra process; the thread-local pattern would make it
+unnecessary, but it is reproduced here as written.)
 
 ```python
 _sf_allmoves: "Stockfish | None" = None

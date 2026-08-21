@@ -38,7 +38,9 @@ holding the definition still. Changing the convention therefore means changing t
 the detector, `check_motif`'s docstring, and here.
 
 **Why the FEN is read but never answered from.** The tools take the FEN of the position under
-analysis and compute from the closed-over root regardless. The argument is not dead: it is
+analysis and compute from the closed-over root regardless. Asking for it is what makes a call
+self-contained: the model states the position it is reasoning about rather than relying on
+anything the tool remembers between calls, and nothing here remembers anything. The argument is not dead: it is
 parsed, compared on board and side to move, diffed down to the square, prefixed to the reply as
 FEN-MISMATCH, and counted per position as `positions_fen_mismatch`. What it never becomes is the
 board. A model that cannot hold a position in its head is not one you want retyping a position
@@ -102,8 +104,12 @@ _COMMENT = re.compile(r"\{[^}]*\}|\([^)]*\)|\$\d+")
 # board structure, and refusing cost rounds while models asked anyway — twenty times across two
 # runs, once with sixteen squares in one call.
 _PIECE_CLAIM = re.compile(r"^([KQRBNPkqrbnp])?([a-h][1-8])$")
+# The plural is accepted because of how a list splits. "pawns b4, g4, h3" is one heading over
+# three squares, but splitting on commas leaves the word attached to the first alone — "pawns b4",
+# then bare "g4" and "h3". The bare two already read as pawns under a colour heading; without the
+# `s?` the first was the only unreadable claim in an otherwise perfect call.
 _NAMED_CLAIM = re.compile(
-    r"^(?:(white|black)\s+)?(king|queen|rook|bishop|knight|pawn)\s*(?:at|on)?\s*([a-h][1-8])$",
+    r"^(?:(white|black)\s+)?(king|queen|rook|bishop|knight|pawn)s?\s*(?:at|on)?\s*([a-h][1-8])$",
     re.IGNORECASE,
 )
 
@@ -191,6 +197,9 @@ def _line_moves(block: str) -> list[str]:
 
     Both leaks fed the off-line check, which compares token by token: `UMBlXuHl_15` played the
     engine's line exactly and was told it was five plies off it and to drop it.
+
+    Retained for `tests/` only. Production hands `tools` the move lists themselves, so nothing
+    parses the rendering back out any more — but a test with a rendered line still has to.
     """
     lines = block.splitlines()
     if not any(_MOVETEXT.match(ln) for ln in lines):
@@ -209,12 +218,14 @@ def replay(
     and is the whole value of a failed call — it is the first moment anything has been able to
     tell it that the sequence it has been reasoning from does not exist.
 
-    Three failures are told apart because they mean different things. An illegal move is a
+    Four failures are told apart because they mean different things. An illegal move is a
     move-order slip or an invented piece. An ambiguous one is a real position the model has
     only half-specified. A **phantom capture** — an `x` written against an empty square — is
     the interesting one: python-chess parses `Nxg5` onto an empty g5 without complaint, so
     without this check it scores as a clean legal move, and it is one of the clearest signals
-    that the board the model is holding is not the board in front of it.
+    that the board the model is holding is not the board in front of it. A **lying suffix**
+    (`_bad_suffix`) is that same signal aimed at the king: `Qh5+` parses whether or not it
+    gives check, `#` whether or not it mates.
     """
     board = root.copy()
     sans: list[str] = []
@@ -1090,9 +1101,10 @@ def _piece_claim(
         # f8", and the reply names the colour without scoring it — see `_COLOUR_GROUP` for the
         # measurement behind that.
         #
-        # The explicit form exists for a model that does want to assert colour — and in 1,300
-        # letter-form claims it was used exactly zero times, which is its own verdict on how
-        # discoverable an alternative buried in a docstring is.
+        # The explicit form exists for a model that does want to assert colour — and in 3,842
+        # letter-form claims it was used once, as "Knight at e7", which does not assert one
+        # either. That is its own verdict on how discoverable an alternative buried in a
+        # docstring is.
         piece = board.piece_at(chess.parse_square(name))
         want = chess.Piece.from_symbol(letter)
         if piece is None:
@@ -1141,7 +1153,7 @@ def _off_line(
     # `len(played) + 1`, not `len(played)`: a sequence that matches nothing strays exactly
     # len(played) plies, so the shorter sentinel ties its own worst real case and the strict `<`
     # below never fires. The count came out right anyway — it is the same number — and only the
-    # two strings were lost, which is what hid this: 39 of 45 off-line refusals in the 20260814
+    # two strings were lost, which is what hid this: 42 of 48 off-line refusals in the 20260814
     # runs named no divergence, and those are the ones that matched nothing at all.
     best = (len(played) + 1, "", "")
     for main in mainlines:
@@ -1178,24 +1190,23 @@ def tools(
     docstrings below are model-facing.
     """
     root = chess.Board(fen)
-    # Every question this position has already been asked, and the answer it got — for
-    # `check_motif`, which records every exit. `check_board` records only its successful reply,
-    # so an unreadable claim or an off-line refusal is answered afresh each time it is sent.
-    # One dict per position: `tools()` is called once per position and the SDK answers a call on the thread
-    # that made the request, so this is never shared between workers.
+    # **A repeated identical call is answered again, not refused.** It was refused once, on the
+    # reasoning that the tools are pure functions of (position, claim) so the second answer is
+    # provably the first — and that a model which did not accept an answer will not accept it
+    # twice. `lLUnJOh8_41` was the case for it: four consecutive calls with the same invented
+    # FEN, the model editing only `Kh1` to `Kg1` between them.
     #
-    # A repeated identical call is the commonest way an agent loop starts — the survey of 68
-    # confirmed infinite agentic loops (arXiv 2607.01641) puts "tool-controlled retry", errors
-    # driving retries with no cap, at 41% of them, and iteration caps miss it because they
-    # count calls rather than *identical* calls. `lLUnJOh8_41` is the textbook case: four
-    # consecutive `check_board` calls with the same invented FEN, four identical FEN-MISMATCH
-    # replies, the model changing only `Kh1` to `Kg1` and back between them.
+    # Removed after watching what it actually caused. A model told its question was closed does
+    # not move on, it works around the check — recorded reasoning: *"the tool thinks this is a
+    # duplicate request, even though the FEN is different ... My initial thought is to either
+    # tweak the claims I'm making, add a dummy move to force a re-evaluation."* That is worse
+    # than the loop it was for: a dummy ply changes which position is checked, so the answer no
+    # longer describes the claim, and the harness cannot tell a real check from a dodge.
     #
-    # Answering it again cannot help. The tools are pure functions of (position, claim), so the
-    # second answer is provably the first one — which is exactly what makes it safe to say so
-    # and stop, and why this belongs here rather than in a generic dedupe layer that would have
-    # to guess.
-    asked: dict[tuple, str] = {}
+    # The key made it worse by design. `fen` was excluded from it, so two calls about genuinely
+    # different positions collided whenever the moves and claims matched — the tool refusing a
+    # question it had never been asked. Loops are bounded by `MAX_TOOL_ROUNDS` and the token
+    # budget, which cost nothing when things go well; this cost a model its way forward.
     # The line's own moves, so a checked sequence can be told from a search.
     mainlines = [m for m in (mainlines or []) if m]
 
@@ -1216,24 +1227,6 @@ def tools(
             "again, and do not mention it in your answer."
         )
 
-    def _repeat(key: tuple) -> str:
-        """A terminal reply when this exact question has been asked before, else "".
-
-        Terminal on purpose. A repeated call means the model did not accept the first answer,
-        so repeating that answer invites another attempt; the reply has to say the question is
-        closed and name what to do instead, which is the difference between an error a model
-        retries and one it moves on from. `fen` is deliberately not part of the key — the tools
-        ignore it and answer for the real position, so two calls differing only there are the
-        same question and the loop worth catching is made of exactly those."""
-        if key not in asked:
-            return ""
-        return (
-            "ALREADY ANSWERED — you asked this exact question earlier and the answer was:\n"
-            f"{asked[key]}\n"
-            "It will not change: these tools are the same function of the same position "
-            "every time. Accept it and move on, or ask something different."
-        )
-
     def check_board(fen: str = "", moves: str = "", claims: str = "") -> str:
         """Check what stands where in a position, including one you have not reached yet.
 
@@ -1245,7 +1238,7 @@ def tools(
         for. Do not call it to re-check something you have already checked, or once per claim
         when one call would do.
 
-        fen    the position under analysis, copied exactly from the prompt
+        fen    the initial position from the prompt — reuse it for every call
         moves  SAN played from it, space separated ("Kf8 Qh8+"); empty = the position as it
                stands. Move numbers optional. Stay on the line you were given, give or take a
                ply or two: this checks how you describe that line, it is not a search.
@@ -1261,8 +1254,6 @@ def tools(
         "Black Rook at f8".
         """
         note = fen_note(root, fen)
-        if again := _repeat(("board", moves.strip(), claims.strip())):
-            return again
         if strayed := _strayed(moves):
             return note + strayed
         board, sans, error = replay(root, moves)
@@ -1314,9 +1305,7 @@ def tools(
         head = "REFUTED" if wrong else "ERROR" if unreadable else "CONFIRMED"
         helper = f"\n{HOW_TO_BOARD}" if any("not a claim" in ln for ln in lines) else ""
         body = ("\n" + "\n".join(lines)) if lines else ""
-        reply = f"{note}{head} — {where}: {', '.join(parts)}.{body}{helper}"
-        asked[("board", moves.strip(), claims.strip())] = reply
-        return reply
+        return f"{note}{head} — {where}: {', '.join(parts)}.{body}{helper}"
 
     def check_motif(
         fen: str = "", moves: str = "", motif: str = "", squares: str = ""
@@ -1364,7 +1353,7 @@ def tools(
         """
 
         # The reply is computed in here so the repeat check and the recording can wrap all
-        # eleven of its exits at once, rather than being repeated at each of them.
+        # thirteen of its exits at once, rather than being repeated at each of them.
         def reply() -> str:
             note = fen_note(root, fen)
             kind = normalise_motif(motif)
@@ -1440,11 +1429,7 @@ def tools(
                 f"{_why_not(board, kind, claim)}"
             )
 
-        key = ("motif", moves.strip(), normalise_motif(motif), squares.strip())
-        if again := _repeat(key):
-            return again
-        asked[key] = got = reply()
-        return got
+        return reply()
 
     return [check_board, check_motif]
 

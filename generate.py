@@ -221,11 +221,9 @@ def _work(
             # request pointless, but these answers are not reproducible — five attempts at one
             # position ran 4,164 to 5,654 tokens with different call counts — and less budget is
             # backwards for a failure that fires on running out of it.
-            # Rebuilt, not reused: `verify.tools` closes over a per-position record of every
-            # question already asked, and answers a repeat with ALREADY ANSWERED rather than
-            # the answer. Handing the same closures to the retry would have the second attempt
-            # told its questions were closed by an attempt it has no memory of — which is not
-            # the independent trajectory this retry exists to sample.
+            # Rebuilt, not reused. The closures carry no per-position state now, so this is
+            # cheap rather than load-bearing — but it keeps the retry a genuinely independent
+            # trajectory, which is the whole reason it is worth sampling a second time.
             retry = engine.generate(
                 msgs,
                 prompt.playout_tools(

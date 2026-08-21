@@ -60,7 +60,7 @@ def _parse_c1(raw: str) -> ParseResult:
         # No answer line. Written for a generation cut off at max_tokens, but that is not what
         # the recorded c1 runs show: all 10 failures in `20260730_000900` came back with `raw`
         # empty after an API error, so there is nothing to keep and `position_analysis` lands
-        # None. Truncation does happen — 10 cases on disk — but every one is in the xml arm.
+        # None. Truncation does happen — 11 cases on disk — but every one is in the xml arm.
         # Keep whatever text there is so a non-empty row stays inspectable, and report it.
         return {
             "position_analysis": raw.strip() or None,

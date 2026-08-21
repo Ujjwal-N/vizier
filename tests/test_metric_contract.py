@@ -97,21 +97,19 @@ def test_a_refutation_is_not_a_fault() -> None:
     assert evaluate._faults(reply, False) == ([], []), reply
 
 
-def test_a_repeated_question_settles_no_new_claims() -> None:
-    """`verify._repeat` quotes the original answer back in full, so its verdict line and its
-    per-claim lines are still there to be parsed. Counting them again scores the same claims
-    once per time the model asked."""
+def test_a_repeated_question_is_a_real_check_and_counts_once_per_call() -> None:
+    """The repeat guard is gone, so asking twice is two checks of the same claims.
+
+    That is the honest reading now that a repeat is a fresh adjudication rather than the first
+    answer quoted back: the old guard existed because the quoted text carried the original's
+    per-claim lines, so re-parsing them scored the same claims twice off one check."""
     board = tools()[0]
     args = {"fen": FEN, "moves": "", "claims": "White: Bc4, Nf3"}
     first, again = board(**args), board(**args)
-    assert again.startswith("ALREADY ANSWERED")
+    assert again == first
     counts = {"claims": "White: Bc4, Nf3"}
-    assert evaluate._claim_counts(first, evaluate._verdict(first), counts)["right"] == 2
-    assert evaluate._claim_counts(again, evaluate._verdict(again), counts) == {
-        "right": 0,
-        "wrong": 0,
-        "unreadable": 0,
-    }
+    for reply in (first, again):
+        assert evaluate._claim_counts(reply, evaluate._verdict(reply), counts)["right"] == 2
 
 
 @pytest.mark.parametrize(
@@ -269,17 +267,18 @@ def test_the_absolute_pin_still_holds() -> None:
     assert evaluate._verdict(reply) == "confirmed", reply
 
 
-def test_a_whole_board_written_out_echoes_only_what_failed() -> None:
-    """Twenty-five claims, every one of them right except two the parser cannot read.
+def test_a_whole_board_written_out_says_nothing_back() -> None:
+    """Twenty-five claims, every one of them right, and a reply that quotes none of them.
 
-    This call used to come back `16 claims, 2 wrong, 9 squares answered` with eleven squares
-    quoted underneath — nine correct pawns read as questions and echoed, and the two genuine
-    failures counted as *wrong* rather than unreadable. Both halves are now right: the pawns
-    are claims and stay silent, and `pawns a2` is unreadable, which is not a board error.
+    This call has failed two different ways. First it came back `16 claims, 2 wrong, 9 squares
+    answered` with eleven squares quoted underneath — nine correct pawns read as questions and
+    echoed. Then, once bare squares were pawns, `pawns a2` was the sole unreadable claim in an
+    otherwise perfect call, because a comma-split leaves the word attached to the first square
+    only. Both are fixed: the plural is a piece word (`_NAMED_CLAIM`), so the whole board reads
+    as twenty-five claims and holds.
 
-    `pawns a2` is worth keeping as a case. The model wrote a word where a piece letter goes,
-    and the tool says so instead of guessing a pawn from the prose — the same refusal to repair
-    two-character slips that keeps `db6` from being read as `bd6`.
+    **Silence is the point.** Every line of a reply is re-sent on every later round of the same
+    request, so a correct claim that costs a line is paid for again and again to say nothing.
     """
     fen = "r1bq1rk1/p3b1pp/n1p5/1p1pp3/3P4/1PP3N1/P5PP/RNBQR1K1 w - - 0 14"
     args = {"fen": fen, "moves": "",
@@ -287,15 +286,8 @@ def test_a_whole_board_written_out_echoes_only_what_failed() -> None:
                        "Black: Kg8, Qd8, Ra8, Rf8, Bc8, Be7, Na6, pawns a7, b5, c6, d5, e5; "
                        "white to move")}
     reply = verify.tools(fen, [])[0](**args)
-    assert evaluate._verdict(reply) == "error", reply
-    assert reply.splitlines()[0].endswith("25 claims, 2 unreadable."), reply
-    lines = [ln.strip() for ln in reply.splitlines() if ln.startswith("  ")]
-    assert lines == ["pawns a2: not a claim (name the piece, e.g. Nf5)",
-                     "pawns a7: not a claim (name the piece, e.g. Nf5)"], reply
-    # Head-only. Nothing here would collide — this call passes no moves, so the reply carries
-    # no move list — but a reply that does can contain a claim's own text inside a move token,
-    # `Qh7` in `26. Qh7#` or `g3` in `hxg3`, and reading the heads is right either way.
-    echoed = {ln.split(":", 1)[0] for ln in lines}
-    assert echoed.isdisjoint({"b3", "c3", "d4", "g2", "h2", "b5", "c6", "d5", "e5"}), reply
-    assert evaluate._claim_counts(reply, "error", args) == {
-        "right": 23, "wrong": 0, "unreadable": 2}, reply
+    assert evaluate._verdict(reply) == "confirmed", reply
+    assert reply.splitlines()[0].endswith("25 claims, all hold."), reply
+    assert [ln for ln in reply.splitlines() if ln.startswith("  ")] == [], reply
+    assert evaluate._claim_counts(reply, "confirmed", args) == {
+        "right": 25, "wrong": 0, "unreadable": 0}, reply

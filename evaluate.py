@@ -33,7 +33,7 @@ def build_result(
 
     Candidate moves aren't graded here — Stockfish evals live in the dataset's grade
     column (engines.ensure_dataset_graded), which run.py/rescore.py populate and the
-    viewer/report read by move uci.
+    viewer reads by move uci.
     """
     if prompt_text is None:
         prompt_text = prompt_mod.build_messages(str(row["fen"]), style)[0]["content"]
@@ -65,8 +65,8 @@ def build_result(
 # "White's rook on e6 ... pinning the d6-bishop", there is no pin in that position, and no pin
 # was ever checked.
 #
-# `pins down` is excluded because the prompt itself uses the phrase ("a move or two where it
-# pins down what you mean") and a model echoing it is not claiming a pin. `loose` and
+# `pins down` is excluded because the prompt itself uses the phrase ("only where it pins down
+# what you mean") and a model echoing it is not claiming a pin. `loose` and
 # `en prise` map to `hanging`, which is the claim they are making.
 _MOTIF_WORDS: Mapping[str, str] = {
     r"pinn?(?:ed|ing|s)?\b(?!\s+down)": "pin",
@@ -171,7 +171,7 @@ def tool_stats(results: list[dict]) -> dict[str, object]:
     #
     # `TOKEN_BAND` is this metric's own tripwire, not a copy of the cap the loop enforces
     # (`config.MAX_TOKENS_PER_POSITION`, 16,000). It sits at half of it so a position can be
-    # flagged as expensive while still legally inside the cap — 2 of the 20 committed positions
+    # flagged as expensive while still legally inside the cap — 3 of the 60 committed positions
     # at the 16k default are over it. Not imported, because a band that tracked the cap would
     # only ever fire on a position that escaped the loop's accounting, which is a rarer and
     # less useful thing to watch for.
@@ -240,7 +240,7 @@ def tool_stats(results: list[dict]) -> dict[str, object]:
             else:
                 off_line += 1
             # Line-initial, not string-initial: a drifted call carries FEN-MISMATCH on the
-            # line above, which hid 3 of the 52 refusals on record. Same masking `_verdict`
+            # line above, which hid 3 of the 56 refusals on record. Same masking `_verdict`
             # already steps around.
             refused += any(ln.startswith("OVERCALCULATING") for ln in reply.splitlines())
             where = horizon["future" if depth else "root"]
@@ -340,13 +340,15 @@ def _right_pct(claims: dict[str, int]) -> float:
 # malformed `squares` argument says the tool is hard to call, while an illegal move in a
 # sequence says the model has lost the board.
 #
-# The split is what tells you which end to work on, and the answer has moved. When it was first
-# measured the interface faults outnumbered the chess ones four to one, which is why the parsing
-# was widened rather than the prompt tightened. After that widening and the colour-group change
-# it inverted: across the two most recent runs, 43 of 46 adjudicated failures were chess, and
-# the 3 interface faults were all one shape — the model writing its own deliberation into the
-# `claims` string ("Nd5 (wait, Nd5? No, c4 is Nc4)"). That is not a parsing gap, so the next
-# move on it is a prompt one.
+# The split is what tells you which end to work on. When it was first measured the interface
+# faults outnumbered the chess ones four to one, which is why the parsing was widened rather
+# than the prompt tightened. Across the 8 committed tool runs (80 positions) it still reads that
+# way and harder: 9 adjudicated failures, every one an interface fault and every one
+# `unreadable_claim`, no chess fault of any kind. Four of the nine are one shape — a plural
+# header where a piece letter belongs ("pawns a2, b3") — and the rest are one-offs: a capture
+# SAN (`Bxh7`), a pasted FEN fragment, a motif word (`pin`), and the model writing its own
+# deliberation into the `claims` string ("Pc7? No, let's just check the main pieces"). None of
+# them is a parsing gap, so the next move on all of them is a prompt one.
 _INTERFACE_FAULTS: Mapping[str, str] = {
     "not a claim": "unreadable_claim",
     "is not a piece letter": "unreadable_claim",
@@ -406,11 +408,6 @@ def _claim_counts(reply: str, verdict: str, args: dict) -> dict[str, int]:
     # that never happened, and refusals are exactly the calls it should not have made.
     if not verdict:
         return out
-    # A repeat settles nothing new either. `verify._repeat` quotes the original answer back
-    # verbatim, so its verdict line and its per-claim lines are still in the reply and would be
-    # counted a second time — the same claims, scored once per time the model asked.
-    if reply.startswith("ALREADY ANSWERED"):
-        return out
     # `hanging` is a question, not an assertion. Naming one square asks "can this be taken?",
     # and a "no" is the tool working, not the model being wrong — on one run four of eight
     # so-called wrong claims were `hanging` probes that came back negative and were then
@@ -447,7 +444,7 @@ def _claim_counts(reply: str, verdict: str, args: dict) -> dict[str, int]:
         # piece placement as a square the model had merely asked about: on `000h0` the tool
         # said "16 claims, 1 wrong" and this scored 0 wrong. That is the one failure the arm
         # exists to measure, so it silently zeroed the headline number. The claim's head is
-        # the only thing that distinguishes them, exactly as `verify._judge` decides it.
+        # the only thing that distinguishes them, exactly as `verify._piece_claim` decides it.
         if head in questions:
             asked += 1  # an ungrouped bare square: answered, never scored
             continue
