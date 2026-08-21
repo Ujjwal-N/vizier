@@ -23,5 +23,6 @@
     "input_tokens": 3334,
     "output_tokens": 13706
   },
-  "seed": 0
+  "seed": 0,
+  "note": "gemma4b `smoke` again with MLX batched inference on. Legality drops 70.8 -> 60.9 and played-match to zero \u2014 batching changed the answers, not just the speed."
 }

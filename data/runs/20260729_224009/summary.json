@@ -23,5 +23,6 @@
     "input_tokens": 4212,
     "output_tokens": 1743
   },
-  "seed": 0
+  "seed": 0,
+  "note": "First c1-4b run \u2014 Qwen3-4B finetuned for chess, prompted in its own C1 format rather than the harness XML. `smoke`, 90% legal / 30% matched."
 }

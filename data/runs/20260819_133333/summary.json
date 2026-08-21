@@ -119,5 +119,6 @@
   "sdk_retries": {
     "total": 0,
     "timeouts": 0
-  }
+  },
+  "note": "Puzzles arm after the playout branching inversion (see 20260819_133159). 10/10 solved, root claims 99.0% against 93.8% several plies out \u2014 the sharpest root-versus-future gap in the repo, and the number the tool arm was justified with."
 }

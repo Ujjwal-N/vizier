@@ -1,0 +1,120 @@
+{
+  "dataset": "puzzles-hard10",
+  "n_positions": 5,
+  "n_parse_fail": 0,
+  "total_candidate_moves": 5,
+  "legal_candidate_moves": 5,
+  "candidate_legal_pct": 100.0,
+  "positions_all_candidates_legal": 5,
+  "all_candidates_legal_pct": 100.0,
+  "positions_played_move_matched": 5,
+  "played_move_matched_pct": 100.0,
+  "avg_candidates_per_position": 1.0,
+  "model": "gemini-flash",
+  "model_id": "gemini-3.5-flash",
+  "provider": "gemini",
+  "prompt_style": "xml",
+  "generation": {
+    "max_tokens": null,
+    "temp": 0.0,
+    "top_p": 1.0
+  },
+  "usage": {
+    "input_tokens": 121248,
+    "thinking_tokens": 12155,
+    "output_tokens": 2596,
+    "cached_tokens": 2794,
+    "total_tokens": 135999,
+    "generated_tokens": 14751
+  },
+  "seed": 0,
+  "tools": {
+    "calls_by_tool": {
+      "check_motif": 16,
+      "get_best_moves": 5,
+      "get_critical_line": 5,
+      "get_piece_positions": 6
+    },
+    "calls_per_position": {
+      "mean": 6.4,
+      "median": 7,
+      "max": 8
+    },
+    "checks_per_position": {
+      "mean": 3.2,
+      "median": 3,
+      "max": 5
+    },
+    "checks": {
+      "confirmed": 6,
+      "refuted": 9,
+      "error": 0
+    },
+    "claims": {
+      "right": 4,
+      "wrong": 3,
+      "unreadable": 0
+    },
+    "claims_right_pct": 57.1,
+    "claims_by_horizon": {
+      "root": {
+        "right": 1,
+        "wrong": 0,
+        "unreadable": 0,
+        "right_pct": 100.0
+      },
+      "future": {
+        "right": 3,
+        "wrong": 3,
+        "unreadable": 0,
+        "right_pct": 50.0
+      }
+    },
+    "future_plies": {
+      "mean": 6.2,
+      "median": 7,
+      "max": 10
+    },
+    "health": {
+      "calls_band": [
+        5,
+        20
+      ],
+      "positions_below_calls_band": 1,
+      "positions_above_calls_band": 0,
+      "token_band": 8000,
+      "positions_over_tokens": 0,
+      "max_generated_tokens": 4372,
+      "positions_budget_capped": 0,
+      "checks_clean_pct": 100.0
+    },
+    "checks_on_line": 15,
+    "checks_off_line": 1,
+    "checks_refused": 1,
+    "interface_faults": {},
+    "interface_faults_total": 0,
+    "chess_faults": {},
+    "chess_faults_total": 0,
+    "motifs_named": 7,
+    "motifs_unchecked": 0,
+    "motifs_unchecked_by_kind": {},
+    "positions_with_unchecked_motif": 0,
+    "positions_verified": 5,
+    "positions_unverified": 0,
+    "positions_refuted": 5,
+    "positions_tool_error": 0,
+    "positions_fen_mismatch": 0,
+    "positions_capped": 0,
+    "positions_forced_answer": 0,
+    "positions_lost": 0
+  },
+  "note": "Same five again with the repeat guard extended to every tool through one shared verify.repeat_guard, not just check_motif. Previous run (20260821_154*) had the guard on check_motif alone and scored 5 right / 1 wrong. Expect no change; the point is to confirm that guarding the engine pair and get_piece_positions costs nothing, since a repeat there was never observed (0 in 149 and 0 in 95 calls).",
+  "playout_mode": "tool",
+  "workers": 5,
+  "thinking": "8000",
+  "max_tokens_per_position": 16000,
+  "sdk_retries": {
+    "total": 0,
+    "timeouts": 0
+  }
+}

@@ -28,5 +28,6 @@
   },
   "seed": 0,
   "batch_job": "batches/v6sjulh0bgrxl1yr2age1cey7whu85gincuo",
-  "batch": true
+  "batch": true,
+  "note": "flash-lite on `puzzles-hard10`, Batch. 40% solved against flash's 60% on the same ten. Small-n, and consistent with the 100-position sets either side of it."
 }

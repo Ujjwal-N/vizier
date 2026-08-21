@@ -113,5 +113,6 @@
   "playout_mode": "tool",
   "workers": 1,
   "thinking": "8000",
-  "max_tokens_per_position": 16000
+  "max_tokens_per_position": 16000,
+  "note": "Repeat of 20260814_164150_puzzles-hard10, same code. Again 10/10 solved; the pair establishes that the puzzle result is stable while the claim counts underneath it are not."
 }

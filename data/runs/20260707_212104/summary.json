@@ -20,5 +20,6 @@
     "top_p": 1.0
   },
   "usage": {},
-  "seed": 0
+  "seed": 0,
+  "note": "First gemini-flash run, sync, `smoke`. 95.7% legal against gemma2b's 65.5% on the same ten positions \u2014 the gap that made Gemini the teacher candidate."
 }

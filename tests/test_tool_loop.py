@@ -105,6 +105,26 @@ def _run(
     return sent, gen
 
 
+def test_each_round_records_its_own_tokens_not_the_running_total() -> None:
+    """`meta.rounds` is what makes "did the extra rounds cost anything?" answerable.
+
+    A position's input total rises with round count whatever happens, so the sum cannot separate
+    a model doing more checking from one struggling at greater length — and that is the question
+    every round-cap decision turns on. Input *per round* separates them and is not recoverable
+    from a sum: here each round is billed 100 against a position total of 300.
+
+    The answering round writes no entry. Its text is `model_raw` and its reasoning is
+    `meta.thought_summary`, so an entry would duplicate both.
+    """
+    _, gen = _run([_calls_a_tool(), _calls_a_tool(), _answers()])
+    rounds = cast("list[dict]", gen["meta"]["rounds"])
+    assert [r["round"] for r in rounds] == [1, 2]
+    assert all(r["input"] == 100 and r["generated"] == 10 for r in rounds), rounds
+    assert gen["meta"]["input_tokens"] == 300, "the position total is still the sum"
+    # One entry's calls are that round's alone -- `_tool_calls` is cumulative.
+    assert all(len(cast("list", r["calls"])) == 1 for r in rounds), rounds
+
+
 def test_every_request_extends_the_previous_one_verbatim() -> None:
     """Request N's contents open with request N-1's, byte for byte.
 

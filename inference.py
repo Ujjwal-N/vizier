@@ -388,6 +388,13 @@ class GeminiEngine:
         # invisible next to the API; recording both is what proves it rather than assuming it,
         # and it separates "the model is slow" from "our checking is slow".
         api_secs: list[float] = []
+        # The round-by-round record, kept for every caller rather than only the watching one.
+        # `meta.tool_calls` is a flat list, so it says *what* was asked and never in what order
+        # or against what reasoning — and reading a position back is how the interface problems
+        # were found. One entry per round that made a call; the answering round writes no entry
+        # because its text is `model_raw` and its reasoning is `meta.thought_summary`.
+        rounds_log: list[dict[str, object]] = []
+        logged_calls = 0
         tool_secs = 0.0
         response = None
 
@@ -402,6 +409,7 @@ class GeminiEngine:
             difference decides whether the answer turn is a rare backstop or the thing every
             position depends on."""
             used["api_secs"] = api_secs  # type: ignore[assignment]
+            used["rounds"] = rounds_log  # type: ignore[assignment]
             used["tool_secs"] = round(tool_secs, 3)  # type: ignore[assignment]
             used["forced_answer"] = int(forced)
             return response, history, used
@@ -452,18 +460,28 @@ class GeminiEngine:
             turns.append(response.candidates[0].content)
             turns.append(types.Content(role="user", parts=replies))
             history.extend(turns[-2:])
+            # After the extend, so a round's calls are recorded with the answers they got
+            # rather than a round behind them.
+            answer, thoughts = _split_parts(response)
+            made = _tool_calls(history)
+            rounds_log.append({
+                "round": round_no + 1,
+                # Only this round's calls: `_tool_calls` is cumulative, and a reader wants the
+                # turn, not the running total.
+                "calls": made[logged_calls:],
+                "text": answer,
+                "thoughts": thoughts,
+                "secs": api_secs[-1] if api_secs else None,
+                **_round_usage(response),
+            })
+            logged_calls = len(made)
             if on_round:
-                # After the extend, so the round's calls arrive with the answers they got
-                # rather than a round behind them. Guarded because a watcher is a display and
-                # a display must not be able to fail a position — a browser that has closed
-                # the connection raises here, and the model is still mid-answer.
-                answer, thoughts = _split_parts(response)
+                # Guarded because a watcher is a display and a display must not be able to fail
+                # a position — a browser that has closed the connection raises here, and the
+                # model is still mid-answer. The record above is taken either way.
                 try:
-                    on_round(
-                        round_no + 1,
-                        {"calls": _tool_calls(history), "text": answer,
-                         "thoughts": thoughts},
-                    )
+                    on_round(round_no + 1,
+                             {"calls": made, "text": answer, "thoughts": thoughts})
                 except Exception:  # noqa: BLE001 - see above
                     on_round = None
             if _spent(used) >= budget:
@@ -600,6 +618,7 @@ class GeminiEngine:
             gen["meta"]["cached_tokens"] = used.get("cached", 0)
             gen["meta"]["tool_rounds"] = len(history) // 2
             gen["meta"]["round_secs"] = used.get("api_secs")
+            gen["meta"]["rounds"] = used.get("rounds")
             gen["meta"]["tool_secs"] = used.get("tool_secs")
             # Recomputed, not inherited: `_gemini_meta` read this off the final response, so it
             # described one round while the fields beside it described the position.
@@ -655,6 +674,26 @@ def _spent(used: dict[str, int]) -> int:
     with how the model is behaving.
     """
     return used["thinking"] + used["output"]
+
+
+def _round_usage(response: object) -> "dict[str, int]":
+    """One request's own tokens, not the position's running total.
+
+    `input` is what that round was billed for — the whole conversation as it stood, which is why
+    it climbs round on round — and `generated` is thinking plus visible output, the same pair
+    `_spent` bounds. Recorded per round because the position total cannot answer the question
+    that matters: whether a longer position is the model doing more checking or the same
+    struggling written out at greater length. The discriminator is input *per round*, and it is
+    not recoverable from a sum.
+    """
+    usage = getattr(response, "usage_metadata", None)
+    if usage is None:
+        return {"input": 0, "generated": 0}
+    return {
+        "input": getattr(usage, "prompt_token_count", 0) or 0,
+        "generated": ((getattr(usage, "thoughts_token_count", 0) or 0)
+                      + (getattr(usage, "candidates_token_count", 0) or 0)),
+    }
 
 
 def _add_usage(used: dict, response: object) -> None:

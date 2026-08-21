@@ -28,5 +28,6 @@
   },
   "seed": 0,
   "batch_job": "batches/b46cp86vkxso4b3n3wylphuj7blpa69fmf43",
-  "batch": true
+  "batch": true,
+  "note": "flash on `puzzles-mix100` via Batch. 88% solved at a mean rating around 1500 \u2014 the standard-difficulty half of the flash puzzle result."
 }

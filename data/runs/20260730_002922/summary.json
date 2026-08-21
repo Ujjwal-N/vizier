@@ -23,5 +23,6 @@
     "input_tokens": 38208,
     "output_tokens": 17044
   },
-  "seed": 0
+  "seed": 0,
+  "note": "c1-4b on `puzzles-mix100`. 45% solved at mixed difficulty against 28% on hard \u2014 its difficulty gradient, and the closest it comes to flash."
 }

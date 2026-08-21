@@ -151,6 +151,15 @@ Four zero-to-few-argument callables, closed over one position: `get_best_moves` 
 `get_critical_line` (the engine facts, mandatory), `check_board` and `check_motif` (claim
 adjudication, optional and repeatable).
 
+> **Superseded 2026-08-21, and the arc is the point.** `check_board` is no longer offered to
+> the model and no tool takes a `fen` any more; the board is *given* — in the prompt beside the
+> FEN, and by `get_piece_positions` for any position the line reaches. Measured on 20 positions:
+> input per position 36,672 -> 21,470 median, no round anywhere over 2,000 generated tokens
+> against a 7,938 worst case, $0.106 -> $0.072 a position. What that bought is the failure this
+> whole document is about; what it cost is the board-accuracy metric, since the model no longer
+> asserts the board and so cannot be scored on it. The numbers below all predate the change and
+> describe the four-tool design as it stood.
+
 The design decision that matters: **the tools adjudicate claims, they never volunteer facts.**
 The model states what it believes; the tool returns `CONFIRMED` / `REFUTED` / `ERROR`. It can
 never read the analysis off the tool, so the reasoning stays the model's own.

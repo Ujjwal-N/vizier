@@ -29,5 +29,6 @@
   },
   "seed": 0,
   "batch_job": "batches/6dmam59rs9zs6kv8w1n2tqww5mo0zrk81ish",
-  "batch": true
+  "batch": true,
+  "note": "gemini-flash on the full 1000 via Batch. 97.5 / 94.2 / 61.7 \u2014 the headline teacher numbers, and the six parse failures that first showed runaways are a real if rare population."
 }

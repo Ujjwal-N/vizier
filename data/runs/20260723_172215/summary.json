@@ -26,5 +26,6 @@
     "cached_tokens": 0,
     "total_tokens": 332424
   },
-  "seed": 0
+  "seed": 0,
+  "note": "gemma-31b on `puzzles-mix100`. 25% solved with 7 parse failures; the failure rate itself is the finding, since every one is a timeout on a hard position."
 }

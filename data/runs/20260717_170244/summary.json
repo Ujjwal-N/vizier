@@ -28,5 +28,6 @@
   },
   "seed": 0,
   "batch_job": "batches/yre27uir3wbphqgbf4nssgpau83iixysdzw2",
-  "batch": true
+  "batch": true,
+  "note": "flash on `puzzles-hard100` via Batch. 74% at mean rating ~2200 against 88% on the mixed set: the 14-point difficulty gradient, on 100 positions rather than 10."
 }

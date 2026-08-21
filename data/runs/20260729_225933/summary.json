@@ -23,5 +23,6 @@
     "input_tokens": 3732,
     "output_tokens": 1746
   },
-  "seed": 0
+  "seed": 0,
+  "note": "c1-4b on `puzzles-hard10`. 100% legal (its prompt enumerates legal moves, so legality is aided) but only 30% solved \u2014 the distinction that makes its legal rate uninformative."
 }

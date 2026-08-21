@@ -26,5 +26,6 @@
     "cached_tokens": 0,
     "total_tokens": 36983
   },
-  "seed": 0
+  "seed": 0,
+  "note": "gemma-31b on `puzzles-hard10`. 30% solved against flash's 60% on the same ten \u2014 the gap between an open 31B and flash widens sharply once the position is tactical."
 }

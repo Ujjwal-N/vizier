@@ -28,5 +28,6 @@
   },
   "seed": 0,
   "batch_job": "batches/ouyqhtu25tb6fejjzdozmcmdcn07xubusyhh",
-  "batch": true
+  "batch": true,
+  "note": "flash-lite on `puzzles-hard100`, Batch. 45% solved against flash's 74% on the same set \u2014 the hard-difficulty point in the flash/flash-lite tier comparison."
 }

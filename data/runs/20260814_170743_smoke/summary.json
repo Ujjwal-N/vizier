@@ -113,5 +113,6 @@
   "playout_mode": "tool",
   "workers": 1,
   "thinking": "8000",
-  "max_tokens_per_position": 16000
+  "max_tokens_per_position": 16000,
+  "note": "Repeat of 20260814_164150_smoke on the same ten positions, same code, to separate a real effect from run-to-run variance. It does not reproduce exactly \u2014 evidence that temperature 0 is not determinism once a position is a dozen sequential requests."
 }

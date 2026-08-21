@@ -15,8 +15,10 @@ replaying one has to parse it. That is why `_line_moves` is still tested even th
 the pipeline calls it, and why the prose is frozen rather than the moves: freezing the moves
 would retire the only real-data check that parser has.
 """
+import inspect
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -42,7 +44,27 @@ def key(position: dict, call: dict) -> str:
     return f"{position['run']}/{position['id']}#{call['index']}"
 
 
+def replay_args(tool: "Callable[..., str]", args: dict) -> dict:
+    """A recorded call's arguments, minus any the tool no longer takes.
+
+    The corpus is what real models sent when the checking tools took a `fen`, and they no longer
+    do — the position is closed over, the argument was never computed from, and asking for it
+    cost more than it caught (`verify.tools` has the accounting). Replaying history against a
+    changed interface therefore has to adapt it, and doing that here rather than by rewriting
+    `recorded_calls.json` keeps the file what it claims to be: what was actually sent.
+
+    Only ever *drops*, never substitutes, and only what the signature cannot accept — so a
+    genuine argument mismatch still fails loudly instead of being quietly cleaned up.
+    """
+    taken = inspect.signature(tool).parameters
+    return {k: v for k, v in args.items() if k in taken}
+
+
 def checkers(position: dict) -> dict:
-    """The two tools bound to one recorded position, by name."""
-    board, motif = verify.tools(position["fen"], position["mainlines"])
-    return {"check_board": board, "check_motif": motif}
+    """Every checker bound to one recorded position, by name.
+
+    `all_checkers`, not `tools`: the corpus holds 275 `check_board` calls and the model is no
+    longer offered that tool, so replaying real recorded arguments needs the adjudicator whether
+    or not it is on the menu. Keyed by name for the same reason it always was — the golden
+    replay looks a call up by the name the model used."""
+    return verify.all_checkers(position["fen"], position["mainlines"])

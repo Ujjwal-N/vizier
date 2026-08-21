@@ -116,5 +116,6 @@
   "sdk_retries": {
     "total": 0,
     "timeouts": 0
-  }
+  },
+  "note": "Puzzles arm of the claim-scoring rework (see 20260819_104604). 10/10 solved, 91.7% of claims right \u2014 and this is the run whose future-horizon accuracy, 91.1%, is the weakest recorded, which is what the horizon split was added to make visible."
 }

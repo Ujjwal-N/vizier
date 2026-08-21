@@ -28,5 +28,6 @@
   },
   "seed": 0,
   "batch_job": "batches/43o34we4vhw0nlzr7v9wdkiovdwl7f6k0r7l",
-  "batch": true
+  "batch": true,
+  "note": "flash on all 800 of `puzzles-strat`, Batch. 82.8% solved across four rating bands \u2014 the largest single run in the repo and the input to the Glicko-2 rating fit."
 }

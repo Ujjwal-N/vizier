@@ -20,5 +20,6 @@
     "top_p": 1.0
   },
   "usage": {},
-  "seed": 0
+  "seed": 0,
+  "note": "First run the harness ever made. gemma-4-e2b via MLX on `smoke`, sync, to prove the loop end to end. 65.5% of its candidate moves are legal, which is the number the whole project starts from."
 }

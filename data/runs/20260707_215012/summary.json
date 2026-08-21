@@ -29,5 +29,6 @@
   },
   "seed": 0,
   "batch_job": "batches/p5xoxoy6u8us1y41m51n8si67lgmveobkuq2",
-  "batch": true
+  "batch": true,
+  "note": "gemini-flash on the 100 set via Batch. 97.9% legal / 66% matched, the flash column of the model comparison, and the run the $1.80-per-100 cost anchor comes from."
 }

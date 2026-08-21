@@ -256,14 +256,16 @@ path** — Stockfish is per-thread and maia is the only shared engine (see `engi
   checking tools compute when called rather than answering from precomputed facts, since the
   model picks the position — but they are pure python-chess, so a worker inside a model call
   still holds no engine and no lock.
-- **The tool-round cap costs checking, not the answer** (`config.MAX_TOOL_ROUNDS`, 12). Rounds
+- **The tool-round cap costs checking, not the answer** (`config.MAX_TOOL_ROUNDS`, 20). Rounds
   are counted, not calls — several calls in one model turn cost one round, though the model
-  rarely batches, at 1.04 calls per round. Under the SDK's own loop, exhausting the cap
+  rarely batches, at 1.10 calls per round. Under the SDK's own loop, exhausting the cap
   destroyed the answer: it exited still holding unanswered calls, the returned turn had no text
   part, and the run scored a parse failure with nothing pointing at the cause. `_tool_loop`
   runs the loop instead and always follows with a forced answer turn, so a position that
   exhausts the cap answers mid-checking and flags `rounds_exhausted`. 9 of the 80 committed
-  tool positions ended there. `tool_calls_unanswered` still records a call the harness never
+  tool positions ended there — but every one of those runs was made at 12, before the cap was
+  raised and before `get_piece_positions` existed, so that rate is the reason for the raise
+  rather than a measurement of it. `tool_calls_unanswered` still records a call the harness never
   answered, which should now be zero.
 - **Sync only, and no batch path.** The Batch API is one request in, one response out with no
   loop, so a function call comes back unanswered. The one arm that could be batched is `off`,
@@ -469,8 +471,10 @@ clickable to filter the browse list.
   - **line via** is the experiment, and it is now two arms. `tool` offers four calls
     (`prompt.playout_tools`, shared with `generate.py` so the Analysis tab and a real run send
     the identical thing): `get_best_moves()` and `get_critical_line()` for the calculation,
-    called **both, every time**, and `check_board()` / `check_motif()` for anything the model
-    wants to assert, called as often as it likes.
+    called **both, every time**; `get_piece_positions(moves)` for where the pieces stand after
+    any sequence; and `check_motif(moves, motif, squares)` for a tactical claim. The last two
+    are called as often as the model likes. **None of the four takes a FEN** — the position is
+    closed over, and the argument cost more than it caught (`verify.tools` has the accounting).
     `off` is `prompt.build_messages(fen)` — the identical call `run.py` makes, so the baseline
     is byte-identical to a real run by construction.
     - Two arms in between were removed on 2026-08-11: `inline`, which pasted both facts into
@@ -518,10 +522,20 @@ clickable to filter the browse list.
     small choice margin by definition, so it usually counts as settled and the line would be
     empty before it began.
   - **The checking tools** (`verify.py`, added 2026-08-13) are what the answer rules now rest
-    on. `check_board(fen, moves, claims)` and `check_motif(fen, moves, motif, squares)` both
-    take a move sequence played from the position under analysis, so a claim about the board
-    four plies out is as checkable as one about the board today — which is where the failures
-    actually are. **They adjudicate; they never describe.** The model says what it believes
+    on. `check_motif(moves, motif, squares)` takes a move sequence played from the position
+    under analysis, so a claim about the board four plies out is as checkable as one about the
+    board today — which is where the failures actually are. **It adjudicates; it never
+    describes.**
+
+    `check_board(fen, moves, claims)` is implemented and **no longer offered to the model**
+    (2026-08-21). Every claim it ever adjudicated — 602 of 604 across the recorded runs — is
+    answered by `get_piece_positions`, which returns the same squares plus the side to move and
+    the check state; the two were the same information through opposite doors, and the door that
+    made the model assert the board first was the expensive one. It stays in the code for the
+    recorded corpus, for `rescore.py`, and for anything that wants to score an answer after the
+    fact without handing the model a probe: `verify.all_checkers` is that entry point. What it
+    cost is the board-accuracy metric — a board error in the model's prose is now neither
+    corrected nor counted. The model says what it believes
     (`claims="Nf5, qh4, checkmate"`, or `motif="fork", squares="f5>e7-g7"`) and gets back
     CONFIRMED, or REFUTED with what is true of the squares it named and nothing further. A
     tool that volunteered would be answering the question the model was asked, and a model
@@ -562,12 +576,13 @@ clickable to filter the browse list.
       The cause was in `_CLAIM_RULES`, which enumerated what counts as a concrete claim — a
       move, a capture, a check, the square a piece stands on — and **never named a pin, fork,
       skewer or a piece hanging**, so the rule did not tell the model those were claims at all.
-      Both blocks now split the work explicitly: `check_board` for where the pieces are,
-      `check_motif` for what they are doing to each other, with the note that the second kind
-      is the one that slips through because it reads as judgement and is not. It worked: over
-      the four committed `smoke` runs `check_motif` is called 22–33 times against 29–47
-      `check_board`, and on `puzzles-hard10` 24–36 against 27–37 — a comparable rate rather
-      than a rounding error.
+      Both blocks now split the work explicitly: where the pieces are is given rather than
+      asked, and `check_motif` covers what they are doing to each other — the kind of claim
+      that slips through because it reads as judgement and is not. It worked: over the four
+      committed `smoke` runs `check_motif` is called 22–33 times against 29–47 `check_board`
+      calls, and on `puzzles-hard10` 24–36 against 27–37, a comparable rate rather than a
+      rounding error. Once `check_board` stopped being offered it rose again, to 30 and 31 over
+      the same two datasets.
     - Verified against the released benchmark: **600/600** on every motif item, **300/300**
       exact-FEN on the state-tracking family (the hardest structural one, and the shape of
       this whole problem), 100/100 on check detection and capture squares. 13,950 adversarial
@@ -699,14 +714,29 @@ that is what the line should keep playing through. The output is the *calculatio
 to be handed to a model rather than demanded from it.
 - **One tree per position, not two lines.** The side to move at the root is "you" and always
   plays Stockfish's best move. At every opponent reply three candidates are collected —
-  Stockfish's best move and maia's at each rating in `OPPONENT_ELOS` — the line follows the
-  first rating's move, and the tree branches only where a candidate is worth a branch. Same
-  move: play on. Different but close (within `BRANCH_WIN_GAP` = 10 percentage points of the
-  followed move's win chance, measured by searching *both* resulting positions): record it
-  and move on, because two near-equal moves do not need two lines. Different and far apart:
-  fork, following the likely human move *and* playing the alternative out beneath it. That
-  last case is the one worth the work. `MAX_BRANCHES` caps the forks; past it a divergence is
+  Stockfish's best move and maia's at each rating in `OPPONENT_ELOS` — and **the line follows
+  the human reply while that costs nothing, handing the ply to Stockfish the moment it does**.
+  Cheap means within `BRANCH_WIN_GAP` = 10 percentage points of best play, measured by
+  searching *both* resulting positions; past that the human move is a mistake and drops to a
+  sideline. **The choice is taken fresh at every ply** — switching to Stockfish at one says
+  nothing about the next, and if they agree again there the human move leads again.
+
+  The threshold is `BRANCH_WIN_GAP` rather than a number of its own because it already means
+  "far enough away to be worth a separate line", which is the same question. Note it equals
+  `metrics.INACCURACY`, not `metrics.MISTAKE` (20) — the switch happens at the inaccuracy line,
+  deliberately, so the trailer's evaluation never drifts far from best play.
+
+  The human move is shown either way. Same move: play on. Different but cheap: it leads, and
+  best play is recorded beside it. Different and far apart: Stockfish leads, and the human move
+  forks — played out beneath the line. That last case is the one worth the work. `MAX_BRANCHES` caps the forks; past it a divergence is
   still recorded, just not explored.
+  - **Two inversions got here.** It first followed maia unconditionally, which put an opponent
+    blunder in the main line and handed the model the evaluation of a position best play
+    refutes — it was then scored on justifying a win that was not there. It then followed
+    Stockfish unconditionally, which fixed that and cost the other thing: a line no human would
+    play. Measured over 20 positions, best play differed at **30 of 74 opponent plies**, giving
+    away a median 1.9 win% but as much as 40.8, and only **4 of the 30** crossed
+    `BRANCH_WIN_GAP`. The current rule keeps the other 26.
   - **Two opponent ratings, 2600 and 1500.** 2600 alone models this corpus badly — the game
     datasets have a median mover Elo of **1668** and only 0.8% at 2600 or above — and it
     agrees with Stockfish on 59% of replies, which is why 90% of trees never forked. 1500

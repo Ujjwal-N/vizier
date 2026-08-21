@@ -26,5 +26,6 @@
     "cached_tokens": 0,
     "total_tokens": 249163
   },
-  "seed": 0
+  "seed": 0,
+  "note": "gemma-31b on the 100 set. 91.1% legal / 27% matched with 3 parse failures, all timeouts. Places 31B between gemma4b and flash, closer to flash than expected."
 }

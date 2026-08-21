@@ -26,5 +26,6 @@
     "cached_tokens": 0,
     "total_tokens": 333102
   },
-  "seed": 0
+  "seed": 0,
+  "note": "gemma-31b on `puzzles-hard100`. 26% solved, 5 failures. Completes the 31B column: legality respectable, tactics not."
 }

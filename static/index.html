@@ -227,7 +227,55 @@
                  the model through the calls traced below. -->
             <pre class="pg-text" x-text="genPrompt"></pre>
 
-            <template x-if="genToolTrace.length">
+            <!-- Round by round, when the run recorded it. The flat list below is the
+                 fallback for older runs, and only one of the two ever renders. -->
+            <template x-if="genRounds.length">
+              <div class="tool-trace">
+                <div class="pg-label">rounds</div>
+                <template x-for="r in genRounds" :key="r.key">
+                  <div class="tool-round">
+                    <div class="round-head">
+                      <span class="round-no" x-text="'round ' + r.round"></span>
+                      <span class="round-cost">
+                        <span x-text="(r.input || 0).toLocaleString() + ' in'"></span>
+                        <!-- The one number worth flagging: a round generating thousands beside
+                             neighbours generating hundreds is a position going wrong. -->
+                        <span :class="r.heavy ? 'bad' : ''"
+                              x-text="(r.generated || 0).toLocaleString() + ' gen'"></span>
+                        <span x-show="r.secs !== null" x-text="r.secs + 's'"></span>
+                      </span>
+                    </div>
+                    <details class="round-think" x-show="r.thoughts">
+                      <summary>thinking</summary>
+                      <pre class="pg-text" x-text="r.thoughts"></pre>
+                    </details>
+                    <pre class="pg-text" x-show="r.text" x-text="r.text"></pre>
+                    <template x-for="t in r.calls" :key="t.key">
+                      <div class="tool-call">
+                        <div class="tool-head">
+                          <span class="mv" x-text="t.name + '(' + t.args + ')'"></span>
+                          <span x-show="!t.verdict" class="tool-ok">called</span>
+                          <span x-show="t.verdict" x-text="t.verdict"
+                                :class="['confirmed'].includes(t.verdict) ? 'tool-ok' : 'bad'"></span>
+                          <span x-show="t.drifted" class="bad">fen-mismatch</span>
+                        </div>
+                        <pre class="pg-text pgn" x-show="t.response" x-text="t.response"></pre>
+                      </div>
+                    </template>
+                  </div>
+                </template>
+                <template x-for="m in genMissingTools" :key="m.key">
+                  <div class="tool-call">
+                    <div class="tool-head">
+                      <span class="mv" x-text="m.name + '()'"></span>
+                      <span class="bad">not called</span>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </template>
+
+            <template x-if="!genRounds.length && genToolTrace.length">
               <div class="tool-trace">
                 <div class="pg-label">tool calls</div>
                 <!-- One row per call, in order, then a row for each required tool that was

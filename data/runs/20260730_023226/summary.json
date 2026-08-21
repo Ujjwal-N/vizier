@@ -28,5 +28,6 @@
   },
   "seed": 0,
   "batch_job": "batches/yrazy3aqqqlcqlmq0fn4p23qn7jxkaw5jyd7",
-  "batch": true
+  "batch": true,
+  "note": "flash-lite on `puzzles-mix100`. 57% solved against flash's 88%. Completes the tier comparison across all five datasets in one batch submission."
 }
