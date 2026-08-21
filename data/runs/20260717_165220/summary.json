@@ -26,5 +26,6 @@
     "cached_tokens": 0,
     "total_tokens": 40426
   },
-  "seed": 0
+  "seed": 0,
+  "note": "flash on ten mixed-rating puzzles, sync. 10/10 solved, which is what made it obvious that difficulty had to be stratified rather than sampled naturally."
 }

@@ -12,13 +12,14 @@ is the other script's job (`refresh_corpus.py`), and doing that leaves this file
 import json
 from pathlib import Path
 
-from conftest import POSITIONS, checkers, key
+from conftest import POSITIONS, checkers, key, replay_args
 
 golden: dict[str, str] = {}
 for position in POSITIONS:
     impl = checkers(position)
     for call in position["calls"]:
-        golden[key(position, call)] = impl[call["name"]](**call["args"])
+        tool = impl[call["name"]]
+        golden[key(position, call)] = tool(**replay_args(tool, call["args"]))
 
 path = Path(__file__).parent / "golden_replies.json"
 path.write_text(json.dumps(golden, indent=1, ensure_ascii=False, sort_keys=True) + "\n")

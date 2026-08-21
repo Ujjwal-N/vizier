@@ -119,5 +119,6 @@
   "sdk_retries": {
     "total": 0,
     "timeouts": 0
-  }
+  },
+  "note": "After the playout branching inversion: the line follows Stockfish and maia becomes the parenthesised alternative. Before this the model was narrating variations that only worked if the opponent blundered \u2014 best play differed at 30 of 74 opponent plies."
 }

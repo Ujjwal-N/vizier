@@ -21,14 +21,14 @@ import verify
 FEN = "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4"
 
 
-def tools() -> list[Callable[..., str]]:
-    """A fresh pair per call: they remember what they have been asked (see `verify._repeat`)."""
-    return verify.tools(FEN, [["Bxf7+", "Kxf7", "Ng5+", "Kg8"]])
+def checkers() -> "dict[str, Callable[..., str]]":
+    """A fresh pair per call: they remember what they have been asked (see `verify.repeat_guard`)."""
+    return verify.all_checkers(FEN, [["Bxf7+", "Kxf7", "Ng5+", "Kg8"]])
 
 
-def tools_for(fen: str) -> list[Callable[..., str]]:
+def checkers_for(fen: str) -> "dict[str, Callable[..., str]]":
     """The same, for a position other than `FEN` and with no line to stray from."""
-    return verify.tools(fen, [])
+    return verify.all_checkers(fen, [])
 
 
 # One call per fault `evaluate` knows how to name, and the name it must come back as. A marker
@@ -54,8 +54,11 @@ FAULTS = [
 def test_every_fault_evaluate_names_is_one_verify_can_produce(
     want: str, tool: str, args: dict
 ) -> None:
-    board, motif = tools()
-    reply = (board if tool == "board" else motif)(fen=FEN, **args)
+    made = checkers()
+    # `check_board` still takes a fen and is no longer offered to the model; `check_motif` is
+    # offered and takes none. The call shapes differ, so the arms cannot share one line.
+    reply = (made["check_board"](fen=FEN, **args) if tool == "board"
+             else made["check_motif"](**args))
     iface, chess_ = evaluate._faults(reply, False)
     assert want in iface + chess_, f"{want!r} not named for:\n{reply}"
 
@@ -63,7 +66,7 @@ def test_every_fault_evaluate_names_is_one_verify_can_produce(
 def test_ambiguous_san_is_named() -> None:
     """Its own position: ambiguity needs two pieces able to reach one square."""
     fen = "4k3/8/8/8/8/2N1N3/8/4K3 w - - 0 1"
-    reply = verify.tools(fen)[0](fen=fen, moves="Nd5", claims="White: Nd5")
+    reply = verify.all_checkers(fen)["check_board"](fen=fen, moves="Nd5", claims="White: Nd5")
     assert "ambiguous_san" in evaluate._faults(reply, False)[0], reply
 
 
@@ -83,7 +86,7 @@ def test_a_claim_that_cannot_be_played_is_an_error_not_a_refutation(
     fault was invisible twice over: the phrase did not match, and chess faults are only counted
     on an ERROR. A claim that cannot be played was never adjudicated, which is what ERROR means
     here and what `replay` has always said for the same mistake in a sequence."""
-    reply = tools()[1](fen=FEN, moves="", **args)
+    reply = checkers()["check_motif"](moves="", **args)
     assert evaluate._verdict(reply) == "error", reply
     assert kind in evaluate._faults(reply, False)[1], reply
 
@@ -92,24 +95,24 @@ def test_a_refutation_is_not_a_fault() -> None:
     """A legal move that simply is not the motif claimed. The model's chess is fine and nothing
     should be counted against it — the counterpart to the test above, which is what stops that
     one from being satisfied by calling everything an error."""
-    reply = tools()[1](fen=FEN, moves="", motif="discovered_check", squares="Ng5")
+    reply = checkers()["check_motif"](moves="", motif="discovered_check", squares="Ng5")
     assert evaluate._verdict(reply) == "refuted", reply
     assert evaluate._faults(reply, False) == ([], []), reply
 
 
-def test_a_repeated_question_is_a_real_check_and_counts_once_per_call() -> None:
-    """The repeat guard is gone, so asking twice is two checks of the same claims.
-
-    That is the honest reading now that a repeat is a fresh adjudication rather than the first
-    answer quoted back: the old guard existed because the quoted text carried the original's
-    per-claim lines, so re-parsing them scored the same claims twice off one check."""
-    board = tools()[0]
+def test_a_repeated_question_settles_no_new_claims() -> None:
+    """`verify.repeat_guard` quotes the original answer back in full, so its verdict line and its
+    per-claim lines are still there to be parsed. Counting them again scores the same claims
+    once per time the model asked — nineteen refutations from three questions, measured on
+    `001aK` in the window where the guard was gone."""
+    board = checkers()["check_board"]
     args = {"fen": FEN, "moves": "", "claims": "White: Bc4, Nf3"}
     first, again = board(**args), board(**args)
-    assert again == first
+    assert again.startswith("ALREADY ANSWERED")
     counts = {"claims": "White: Bc4, Nf3"}
-    for reply in (first, again):
-        assert evaluate._claim_counts(reply, evaluate._verdict(reply), counts)["right"] == 2
+    assert evaluate._claim_counts(first, evaluate._verdict(first), counts)["right"] == 2
+    assert evaluate._claim_counts(again, evaluate._verdict(again), counts) == {
+        "right": 0, "wrong": 0, "unreadable": 0}
 
 
 @pytest.mark.parametrize(
@@ -129,7 +132,7 @@ def test_the_header_a_model_reads_matches_the_counts_we_record(
     """The reply's own tally and `_claim_counts` have to agree, because they are two readings of
     one adjudication and only one of them is ever checked by eye. A bare square (`e4`) is a
     question, so it is answered and scored as neither right nor wrong."""
-    reply = tools()[0](fen=FEN, moves="", claims=claims)
+    reply = checkers()["check_board"](fen=FEN, moves="", claims=claims)
     assert evaluate._verdict(reply) == verdict, reply
     assert evaluate._claim_counts(reply, verdict, {"claims": claims}) == counts, reply
 
@@ -140,7 +143,7 @@ def test_a_refusal_behind_a_mismatch_note_is_still_counted() -> None:
 
     Asserted through `tool_stats`, not off the reply: the reply was never the thing that broke,
     and a test that only reads it passes with the counting reverted."""
-    board = verify.tools(FEN, [["Bxf7+", "Kxf7", "Ng5+", "Kg8"]])[0]
+    board = verify.all_checkers(FEN, [["Bxf7+", "Kxf7", "Ng5+", "Kg8"]])["check_board"]
     args = {"fen": "8/8/8/8/8/8/8/K6k w - - 0 1", "moves": "a3 a6 b3 b6 c3 c6",
             "claims": "White: Bc4"}
     reply = board(**args)
@@ -160,10 +163,10 @@ def test_the_move_written_in_both_arguments_is_judged_not_refused() -> None:
     """
     fen = "r2q2k1/pp1n2bp/3P2b1/6N1/6Q1/P3P3/6P1/4K2R w K - 2 22"
     played = "Qc4+ Kh8 Rxh7+ Bxh7 Nf7+ Kg8"
-    duplicated = tools_for(fen)[1](
-        fen=fen, moves=f"{played} Nxd8+", motif="discovered_check", squares="Nxd8+")
-    correct = tools_for(fen)[1](
-        fen=fen, moves=played, motif="discovered_check", squares="Nxd8+")
+    duplicated = checkers_for(fen)["check_motif"](
+        moves=f"{played} Nxd8+", motif="discovered_check", squares="Nxd8+")
+    correct = checkers_for(fen)["check_motif"](
+        moves=played, motif="discovered_check", squares="Nxd8+")
     assert evaluate._verdict(duplicated) == "confirmed", duplicated
     assert duplicated == correct, f"{duplicated!r} != {correct!r}"
     assert evaluate._faults(duplicated, False) == ([], []), duplicated
@@ -187,11 +190,12 @@ def test_a_pawn_named_the_way_notation_names_one_is_a_claim() -> None:
         "claims": ("White: Qh7, Rh3, Rg1, Nd4, Ne2, Bd3, a2, b2, c2, f2, g2; "
                    "Black: Kg8, Be4, Qe5, Bf6, Nd8, Rd8, Rf8, a5, b4, e6, f7, g6; checkmate"),
     }
-    reply = verify.tools(fen, [])[0](**args)
+    reply = verify.all_checkers(fen, [])["check_board"](**args)
     assert evaluate._verdict(reply) == "refuted", reply
     # the two phantoms and the knight-that-is-a-rook, and nothing else
     assert [ln.strip() for ln in reply.splitlines() if ln.startswith("  ")] == [
-        "f2: empty", "g2: empty", "Nd8: a Black rook"], reply
+        "f2: empty", "g2: empty",
+        "Nd8: a Black rook on d8, Black knight on e8"], reply
     # Belt and braces on the line above. Matched with the colon so a square cannot collide with
     # the move list in the header — `Qh7` is there as the mating move, not as an echoed claim.
     for right in ("a2:", "b2:", "c2:", "a5:", "e6:"):
@@ -206,7 +210,7 @@ def test_a_bare_square_outside_a_group_still_asks() -> None:
     promises, and the promise is the contract."""
     fen = "3rnrk1/1b3pp1/4pb2/p3q3/1p1N4/3B2R1/PPPQN2P/1K4R1 w - - 2 24"
     args = {"fen": fen, "moves": "", "claims": "e4"}
-    reply = verify.tools(fen, [])[0](**args)
+    reply = verify.all_checkers(fen, [])["check_board"](**args)
     assert "square answered" in reply, reply
     assert evaluate._claim_counts(reply, evaluate._verdict(reply), args) == {
         "right": 0, "wrong": 0, "unreadable": 0}, reply
@@ -227,10 +231,13 @@ def test_correct_pawn_claims_are_scored_and_not_echoed_back() -> None:
     fen = "8/2p5/8/2pPk2p/8/3K3P/6P1/8 b - - 2 42"
     args = {"fen": fen, "moves": "h4 Kc4 Kd6 g4 hxg3",
             "claims": "Black: g3, c5, c7, d6; White: c4, d5, h3; black to move"}
-    reply = verify.tools(fen, [])[0](**args)
+    reply = verify.all_checkers(fen, [])["check_board"](**args)
     assert reply.splitlines()[0].endswith("8 claims, 3 wrong."), reply
     lines = [ln.strip() for ln in reply.splitlines() if ln.startswith("  ")]
-    assert lines == ["d6: a Black king", "c4: a White king",
+    # The refuted squares name what was claimed as well as what is there — a bare square puts
+    # no piece on the left of the colon, and without it the line reads as the claim itself.
+    assert lines == ["d6: a Black king, not a Black pawn",
+                     "c4: a White king, not a White pawn",
                      "black to move: White to move"], reply
     # Against the claim lines, never the whole reply: the header carries the move list, and
     # `44... hxg3` contains `g3` without echoing anything.
@@ -252,10 +259,10 @@ def test_a_relative_pin_is_a_pin() -> None:
     same three squares cannot be a skewer, because the piece in front is worth less."""
     fen = "4r1k1/pb4pQ/1p3qB1/2n5/8/P1p2P2/1P4PP/5R1K b - - 3 30"
     moves = "Kf8 Qh8+ Ke7 Qxe8+ Kd6 Rd1+ Kc7 bxc3 Bxf3 Rf1"
-    pin = verify.tools(fen, [])[1](fen=fen, moves=moves, motif="pin", squares="f1>f3>f6")
+    pin = verify.all_checkers(fen, [])["check_motif"](moves=moves, motif="pin", squares="f1>f3>f6")
     assert evaluate._verdict(pin) == "confirmed", pin
-    skewer = verify.tools(fen, [])[1](
-        fen=fen, moves=moves, motif="skewer", squares="f1>f3>f6")
+    skewer = verify.all_checkers(fen, [])["check_motif"](
+        moves=moves, motif="skewer", squares="f1>f3>f6")
     assert evaluate._verdict(skewer) == "refuted", skewer
 
 
@@ -263,7 +270,7 @@ def test_the_absolute_pin_still_holds() -> None:
     """The old behaviour is a special case of the new one, not something it replaced."""
     fen = "4r1k1/pb4pQ/1p3qB1/2n5/8/P1p2P2/1P4PP/5R1K b - - 3 30"
     moves = "Kf8 Qh8+ Ke7 Qxe8+ Kd6 Rd1+ Kc7 bxc3 Bxf3 Rf1"
-    reply = verify.tools(fen, [])[1](fen=fen, moves=moves, motif="pin", squares="f3>g2>h1")
+    reply = verify.all_checkers(fen, [])["check_motif"](moves=moves, motif="pin", squares="f3>g2>h1")
     assert evaluate._verdict(reply) == "confirmed", reply
 
 
@@ -285,7 +292,7 @@ def test_a_whole_board_written_out_says_nothing_back() -> None:
             "claims": ("White: Kg1, Qd1, Ra1, Re1, Nb1, Ng3, pawns a2, b3, c3, d4, g2, h2; "
                        "Black: Kg8, Qd8, Ra8, Rf8, Bc8, Be7, Na6, pawns a7, b5, c6, d5, e5; "
                        "white to move")}
-    reply = verify.tools(fen, [])[0](**args)
+    reply = verify.all_checkers(fen, [])["check_board"](**args)
     assert evaluate._verdict(reply) == "confirmed", reply
     assert reply.splitlines()[0].endswith("25 claims, all hold."), reply
     assert [ln for ln in reply.splitlines() if ln.startswith("  ")] == [], reply

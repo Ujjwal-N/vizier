@@ -20,5 +20,6 @@
     "top_p": 1.0
   },
   "usage": {},
-  "seed": 0
+  "seed": 0,
+  "note": "gemma-31b's first run, and a total failure: 10 of 10 unparseable. Every one was an infrastructure timeout, not a format error \u2014 the model reasons past the 300s request ceiling."
 }

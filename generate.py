@@ -496,8 +496,25 @@ def main() -> None:
         f"marked capped and retried once at the same budget "
         f"(default {config.MAX_TOKENS_PER_POSITION:,})",
     )
-    parser.add_argument("--limit", type=int, default=None)
+    parser.add_argument(
+        "--limit", type=int, default=None,
+        help="run only the first N positions of the dataset",
+    )
+    parser.add_argument(
+        "--position",
+        default="",
+        help="run only these position ids, comma separated. Applied after --limit, and the "
+             "right flag for checking one position: --limit is a prefix, so reaching the "
+             "fourth otherwise means paying for the three in front of it.",
+    )
     parser.add_argument("--seed", type=int, default=config.SEED)
+    parser.add_argument(
+        "--note",
+        default="",
+        help="what this run is testing, stored in summary.json. Say what changed since the "
+             "last run and what you expect it to move; the code drifts faster than runs "
+             "accumulate and a directory with no experiment attached is unreadable later.",
+    )
     args = parser.parse_args()
 
     spec = config.MODELS[args.model]
@@ -529,6 +546,18 @@ def main() -> None:
     signal.signal(signal.SIGINT, on_sigint)
 
     rows = list(registry.iter_dataset(args.dataset, args.limit))
+    if args.position:
+        # Named rather than sliced. `--limit N` is a prefix, so reaching the fourth position
+        # means paying for the three in front of it — which is exactly what happened once, for
+        # nothing. A position is what you actually want when you are checking one.
+        wanted = {p.strip() for p in args.position.split(",") if p.strip()}
+        rows = [r for r in rows if str(r["position_id"]) in wanted]
+        missing = wanted - {str(r["position_id"]) for r in rows}
+        if missing:
+            raise SystemExit(
+                f"not in {args.dataset}: {', '.join(sorted(missing))}. "
+                f"--position names positions, --limit takes the first N."
+            )
     style = config.style_of(spec)
     run_dir = config.DATA_ROOT / datetime.now().strftime("%Y%m%d_%H%M%S")
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -647,6 +676,10 @@ def main() -> None:
         seed=args.seed,
         prompt_style=style,
         extra={
+            # What the run was for, in the words of whoever ran it. The code drifts faster than
+            # runs accumulate, and a directory with no experiment attached is a number nobody
+            # can read later — `--note` is how that gets written down while it is still known.
+            "note": args.note,
             "playout_mode": args.mode,
             "workers": args.workers,
             "thinking": args.thinking,

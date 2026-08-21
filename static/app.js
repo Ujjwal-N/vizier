@@ -7,6 +7,10 @@ import {PromotionDialog, PROMOTION_DIALOG_RESULT_TYPE} from "https://cdn.jsdeliv
 // form; the server still owns PGN *import*, where python-chess keeps the variations.
 import {Chess} from "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js";
 
+// A round generating this much is worth a reader's eye: the median across the committed
+// runs is 222 generated tokens and a healthy maximum is under a thousand.
+const HEAVY_ROUND = 2000;
+
 const CDN = "https://cdn.jsdelivr.net/npm/cm-chessboard@8.12.12";
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const EMPTY_FEN = "8/8/8/8/8/8/8/8";
@@ -460,6 +464,46 @@ Alpine.data("viewer", () => ({
       .filter((name) => !made.some((t) => t.name === name))
       .map((name) => ({key: `x:${name}`, name, called: false, args: "", verdict: "", response: null}));
     return [...rows, ...missing];
+  },
+  // The position as a sequence of rounds rather than a flat list of calls. `meta.rounds`
+  // records what the model wrote and what it spent on each one, which is what makes "did the
+  // extra rounds cost anything?" answerable by eye: a round generating thousands of tokens
+  // beside neighbours generating hundreds is the shape of a position going wrong, and it is
+  // invisible in a position total. `CPugnPNA_63` ran eleven rounds at 117-456 generated tokens
+  // and then one at 7,938 — one row in this view, nothing at all in the summary.
+  //
+  // Runs made before `meta.rounds` existed have none and fall back to the flat trace.
+  get genRounds() {
+    if (!this.genIsTool) return [];
+    return (this.gen?.meta?.rounds || []).map((r) => ({
+      key: `r${r.round}`,
+      round: r.round,
+      secs: r.secs,
+      input: r.input,
+      generated: r.generated,
+      // Flagged rather than hidden. The threshold is a reading aid, not a rule the harness
+      // enforces — `config.MAX_TOKENS_PER_POSITION` bounds the position, not one round.
+      heavy: (r.generated || 0) >= HEAVY_ROUND,
+      thoughts: String(r.thoughts ?? ""),
+      text: String(r.text ?? ""),
+      calls: (r.calls || []).map((call, i) => ({
+        key: `r${r.round}:${i}`,
+        name: call.name,
+        args: this.toolArgs(call.args),
+        verdict: this.toolVerdict(call),
+        drifted: this.toolDrifted(call),
+        response: "response" in call ? String(call.response ?? "") : null,
+      })),
+    }));
+  },
+  // Required tools the model never called, as their own rows. Kept separate from the rounds
+  // because an absence belongs to the position, not to any one round.
+  get genMissingTools() {
+    if (!this.genIsTool) return [];
+    const made = this.gen?.meta?.tool_calls || [];
+    return this.requiredTools
+      .filter((name) => !made.some((t) => t.name === name))
+      .map((name) => ({key: `x:${name}`, name}));
   },
   // The arguments as one line. The move sequence is the whole point of a checking call —
   // whether the model asked about the board in front of it or one four plies out is the

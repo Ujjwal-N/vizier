@@ -23,5 +23,6 @@
     "input_tokens": 33480,
     "output_tokens": 142950
   },
-  "seed": 0
+  "seed": 0,
+  "note": "gemma4b on the 100 set, sync. 72.4% legal / 18% matched \u2014 the last gemma4b run before attention moved to puzzles as the harder population."
 }

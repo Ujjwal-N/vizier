@@ -1,0 +1,122 @@
+{
+  "dataset": "puzzles-hard10",
+  "n_positions": 10,
+  "n_parse_fail": 1,
+  "total_candidate_moves": 9,
+  "legal_candidate_moves": 9,
+  "candidate_legal_pct": 100.0,
+  "positions_all_candidates_legal": 9,
+  "all_candidates_legal_pct": 90.0,
+  "positions_played_move_matched": 9,
+  "played_move_matched_pct": 90.0,
+  "avg_candidates_per_position": 0.9,
+  "model": "gemini-flash",
+  "model_id": "gemini-3.5-flash",
+  "provider": "gemini",
+  "prompt_style": "xml",
+  "generation": {
+    "max_tokens": null,
+    "temp": 0.0,
+    "top_p": 1.0
+  },
+  "usage": {
+    "input_tokens": 283255,
+    "thinking_tokens": 35397,
+    "output_tokens": 5844,
+    "cached_tokens": 20321,
+    "total_tokens": 324496,
+    "generated_tokens": 41241
+  },
+  "seed": 0,
+  "tools": {
+    "calls_by_tool": {
+      "check_motif": 31,
+      "get_best_moves": 10,
+      "get_critical_line": 10,
+      "get_piece_positions": 20
+    },
+    "calls_per_position": {
+      "mean": 7.1,
+      "median": 6.5,
+      "max": 11
+    },
+    "checks_per_position": {
+      "mean": 3.1,
+      "median": 3.0,
+      "max": 6
+    },
+    "checks": {
+      "confirmed": 16,
+      "refuted": 13,
+      "error": 1
+    },
+    "claims": {
+      "right": 9,
+      "wrong": 9,
+      "unreadable": 0
+    },
+    "claims_right_pct": 50.0,
+    "claims_by_horizon": {
+      "root": {
+        "right": 3,
+        "wrong": 0,
+        "unreadable": 0,
+        "right_pct": 100.0
+      },
+      "future": {
+        "right": 6,
+        "wrong": 9,
+        "unreadable": 0,
+        "right_pct": 40.0
+      }
+    },
+    "future_plies": {
+      "mean": 5.12,
+      "median": 6.0,
+      "max": 10
+    },
+    "health": {
+      "calls_band": [
+        5,
+        20
+      ],
+      "positions_below_calls_band": 1,
+      "positions_above_calls_band": 0,
+      "token_band": 8000,
+      "positions_over_tokens": 1,
+      "max_generated_tokens": 11017,
+      "positions_budget_capped": 1,
+      "checks_clean_pct": 100.0
+    },
+    "checks_on_line": 29,
+    "checks_off_line": 2,
+    "checks_refused": 1,
+    "interface_faults": {},
+    "interface_faults_total": 0,
+    "chess_faults": {
+      "illegal_move": 1
+    },
+    "chess_faults_total": 1,
+    "motifs_named": 13,
+    "motifs_unchecked": 0,
+    "motifs_unchecked_by_kind": {},
+    "positions_with_unchecked_motif": 0,
+    "positions_verified": 10,
+    "positions_unverified": 0,
+    "positions_refuted": 7,
+    "positions_tool_error": 1,
+    "positions_fen_mismatch": 0,
+    "positions_capped": 0,
+    "positions_forced_answer": 0,
+    "positions_lost": 0
+  },
+  "playout_mode": "tool",
+  "workers": 4,
+  "thinking": "8000",
+  "max_tokens_per_position": 16000,
+  "sdk_retries": {
+    "total": 0,
+    "timeouts": 0
+  },
+  "note": "Puzzles arm of the new design (see 20260821_145129). 9/10 solved against 10/10 under the old design, and 002mG failed: it recited the supplied piece listing back in prose before analysing and truncated at the budget. That regression is the argument for a do-not-restate-the-board rule."
+}

@@ -1,0 +1,120 @@
+{
+  "dataset": "smoke",
+  "n_positions": 10,
+  "n_parse_fail": 0,
+  "total_candidate_moves": 18,
+  "legal_candidate_moves": 18,
+  "candidate_legal_pct": 100.0,
+  "positions_all_candidates_legal": 10,
+  "all_candidates_legal_pct": 100.0,
+  "positions_played_move_matched": 7,
+  "played_move_matched_pct": 70.0,
+  "avg_candidates_per_position": 1.8,
+  "model": "gemini-flash",
+  "model_id": "gemini-3.5-flash",
+  "provider": "gemini",
+  "prompt_style": "xml",
+  "generation": {
+    "max_tokens": null,
+    "temp": 0.0,
+    "top_p": 1.0
+  },
+  "usage": {
+    "input_tokens": 241100,
+    "thinking_tokens": 24973,
+    "output_tokens": 6322,
+    "cached_tokens": 11355,
+    "total_tokens": 272395,
+    "generated_tokens": 31295
+  },
+  "seed": 0,
+  "tools": {
+    "calls_by_tool": {
+      "check_motif": 30,
+      "get_best_moves": 10,
+      "get_critical_line": 10,
+      "get_piece_positions": 18
+    },
+    "calls_per_position": {
+      "mean": 6.8,
+      "median": 5.5,
+      "max": 15
+    },
+    "checks_per_position": {
+      "mean": 3,
+      "median": 2.0,
+      "max": 8
+    },
+    "checks": {
+      "confirmed": 18,
+      "refuted": 12,
+      "error": 0
+    },
+    "claims": {
+      "right": 7,
+      "wrong": 5,
+      "unreadable": 0
+    },
+    "claims_right_pct": 58.3,
+    "claims_by_horizon": {
+      "root": {
+        "right": 1,
+        "wrong": 4,
+        "unreadable": 0,
+        "right_pct": 20.0
+      },
+      "future": {
+        "right": 6,
+        "wrong": 1,
+        "unreadable": 0,
+        "right_pct": 85.7
+      }
+    },
+    "future_plies": {
+      "mean": 4,
+      "median": 4.5,
+      "max": 8
+    },
+    "health": {
+      "calls_band": [
+        5,
+        20
+      ],
+      "positions_below_calls_band": 2,
+      "positions_above_calls_band": 0,
+      "token_band": 8000,
+      "positions_over_tokens": 0,
+      "max_generated_tokens": 5337,
+      "positions_budget_capped": 0,
+      "checks_clean_pct": 100.0
+    },
+    "checks_on_line": 14,
+    "checks_off_line": 16,
+    "checks_refused": 0,
+    "interface_faults": {},
+    "interface_faults_total": 0,
+    "chess_faults": {},
+    "chess_faults_total": 0,
+    "motifs_named": 12,
+    "motifs_unchecked": 0,
+    "motifs_unchecked_by_kind": {},
+    "positions_with_unchecked_motif": 0,
+    "positions_verified": 8,
+    "positions_unverified": 2,
+    "positions_refuted": 8,
+    "positions_tool_error": 0,
+    "positions_fen_mismatch": 0,
+    "positions_capped": 0,
+    "positions_forced_answer": 0,
+    "positions_lost": 0
+  },
+  "playout_mode": "tool",
+  "workers": 4,
+  "thinking": "8000",
+  "max_tokens_per_position": 16000,
+  "sdk_retries": {
+    "total": 0,
+    "timeouts": 0
+  },
+  "note": "The new design, full 20. Four tools, none taking a FEN; the FEN appears once in the prompt beside the piece listing get_piece_positions returns. check_board implemented but not offered. Result: input/position 36,672 -> 21,470 median, no round anywhere over 2,000 generated tokens (was 7,938), $0.106 -> $0.072 per position. Costs: motif accuracy 67% -> 53%, and 002mG began reciting the supplied listing back and truncated."
+}

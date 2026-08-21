@@ -29,5 +29,6 @@
   },
   "seed": 0,
   "batch_job": "batches/o4wws98u7pdozs5p3gu1mgqbldewp3gzwf9p",
-  "batch": true
+  "batch": true,
+  "note": "gemini-pro on the 100 set via Batch. 96.2% legal / 62% matched, *worse* than flash on both at ~4.7x the cost. This is the run that settled flash as the teacher."
 }

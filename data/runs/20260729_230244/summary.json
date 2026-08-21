@@ -23,5 +23,6 @@
     "input_tokens": 42786,
     "output_tokens": 16786
   },
-  "seed": 0
+  "seed": 0,
+  "note": "c1-4b on the 100 set. 99% legal / 16% matched. The low match rate on ordinary positions is expected: it is trained to pick a move, not to model a human's choice."
 }

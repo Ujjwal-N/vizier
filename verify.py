@@ -13,12 +13,21 @@ Flash from 24.1% to 31.0% overall, so what is missing is perception rather than 
 
 **These tools answer claims. They do not supply facts.** The model works the position out and
 says what it believes; this says whether that holds, and when it does not, what is true of the
-squares it named — and nothing else. Not what else is on the board, not what other tactics are
-there, not a summary of the position. That restraint is the whole design, for two reasons. A
-tool that volunteered would be answering the question the model was asked, and the answer would
-stop being the model's. And a model handed facts parrots them: refute one fork while listing
-the two real ones and the next answer is about those two, chosen by a detector rather than by
-anything that understood the position.
+squares it named. Not what other tactics are there, not a summary of the position. A tool that
+volunteered a *finding* would be answering the question the model was asked, and the answer
+would stop being the model's — and a model handed findings parrots them: refute one fork while
+listing the two real ones and the next answer is about those two, chosen by a detector rather
+than by anything that understood the position.
+
+**The line is a finding, not a fact, and board state is on the fact side.** Where a piece stands
+is bookkeeping, not analysis, and a model made to work it out spends its budget on the one part
+of the task that was never the point: watched live, a position spent 7,938 generated tokens in a
+single round expanding `1P2q1PP` rank by rank, out loud, and got it wrong. So the board is given
+away freely — `get_piece_positions` hands over the whole arrangement, the prompt carries the
+same listing beside the FEN, a mismatch hands back the real FEN, an illegal move comes back with
+the legal ones, and a refuted placement says where the piece actually is. What stays withheld is
+every motif the model did not name. Motifs are where "make it work" earns something; squares are
+where it only costs.
 
 **Why six of the seven detectors are geometric.** They are ports of ChessQA's released
 `dataset/02_motifs.py` — its *code*, not its paper, which describes a pin rule the shipped
@@ -370,6 +379,58 @@ def _numbered(root: chess.Board, sans: Iterable[str]) -> str:
     return " ".join(parts)
 
 
+def piece_lines(board: chess.Board) -> list[str]:
+    """Where every piece stands, one line per colour.
+
+    Shared by `get_piece_positions` and by the prompt's opening block, deliberately: the board a
+    model is handed at the start should be written the way the board it asks for later is
+    written, or it has two formats to hold instead of one. One function is what makes that true
+    by construction rather than by matching two pieces of code by eye.
+
+    Heaviest piece first, and within a type by file then rank, so a listing reads left to right
+    across the board; `chess.SquareSet` iterates bottom to top. Piece types are numbered PAWN=1
+    up to KING=6, so descending is already the order to read in.
+
+    **Spelled out, not lettered.** `Bh7` puts the piece on the one channel a model reads worst —
+    a single letter whose case is the only thing telling a bishop from the b-file, in a string
+    where `b4` beside it means a file. That is colour-by-case (`_COLOUR_GROUP`) on a narrower
+    channel. This is text a model reads rather than writes, so the characters cost nothing, and
+    `check_board` takes the form back verbatim (`_NAMED_CLAIM`) so a listing round-trips.
+    """
+    rows: list[str] = []
+    for colour, side in ((chess.WHITE, "White"), (chess.BLACK, "Black")):
+        pieces: list[str] = []
+        pawns: list[str] = []
+        squares = sorted(
+            chess.SquareSet(board.occupied_co[colour]),
+            key=lambda sq: (
+                -(board.piece_type_at(sq) or 0),
+                chess.square_file(sq),
+                chess.square_rank(sq),
+            ),
+        )
+        for square in squares:
+            kind = board.piece_type_at(square)
+            if (
+                kind is None
+            ):  # unreachable: `occupied_co` is where the squares came from
+                continue
+            name = chess.square_name(square)
+            if kind == chess.PAWN:
+                pawns.append(name)
+            else:
+                pieces.append(f"{_upper_first(chess.piece_name(kind))} {name}")
+        if pawns:
+            pieces.append("pawns " + ", ".join(pawns))
+        rows.append(f"{side}: {', '.join(pieces) if pieces else 'nothing'}")
+    return rows
+
+
+def _upper_first(text: str) -> str:
+    """Capitalise the first letter and leave every other character alone."""
+    return text[:1].upper() + text[1:]
+
+
 def _after(root: chess.Board, sans: list[str]) -> str:
     """ "after 17... Nf5 18. exf5" — or "here" when the claim was about the root itself."""
     return f"after {_numbered(root, sans)}" if sans else "in this position"
@@ -386,8 +447,20 @@ def fen_note(root: chess.Board, fen: str) -> str:
     which is the failure this module exists to catch. The mismatch is named down to the square
     because "your FEN is wrong" is not something a model can act on.
     """
+    # **Not given is not unreadable.** Every parameter here defaults to "", so omitting the FEN
+    # is legal — and it answered "I could not read that FEN", which is false, tells the model to
+    # go fix a string it never sent, and counts as `positions_fen_mismatch`, a board-drift signal
+    # raised by a call that never drifted. Measured: 9 of 13 checking calls in one run.
+    #
+    # Said rather than passed over, because the FEN is what makes a call state the position it
+    # reasons about — but said as its own thing, so nothing downstream reads it as drift.
+    text = "" if fen is None else str(fen).strip()
+    if not text:
+        return (
+            f"NO FEN — answered for the position under analysis. {_the_position(root)}"
+        )
     try:
-        given = chess.Board(str(fen).strip())
+        given = chess.Board(text)
     except ValueError:
         return f"FEN-MISMATCH — I could not read that FEN. {_the_position(root)}"
     if given.board_fen() == root.board_fen() and given.turn == root.turn:
@@ -1036,6 +1109,38 @@ def _state_claim(board: chess.Board, claim: str) -> "tuple[str, str] | None":
     )
 
 
+def _whereabouts(
+    board: chess.Board, kind: chess.PieceType, colour: "chess.Color | None"
+) -> str:
+    """Where that kind of piece actually stands, as a clause to append to a refutation.
+
+    A refutation that says only what is on the square leaves the model with the question it
+    asked still open — it wanted its rook, and "g3 holds a bishop" does not say where the rook
+    went. On `CPugnPNA_63` that gap cost a whole position: told only that its claim was wrong,
+    the model re-derived the board by hand until the token budget ran out.
+
+    Board structure, not a finding, so this is inside the line "do not volunteer" draws — the
+    same reasoning that lets a FEN mismatch hand back the real FEN and an illegal move come
+    back with the legal ones. It says where a piece is; it says nothing about what to do.
+
+    Colour comes from the claim when the claim carried one. Ungrouped and unspelled, both sides
+    are named, because the model asserted no colour and guessing one would answer a question it
+    did not ask."""
+    sides = (chess.WHITE, chess.BLACK) if colour is None else (colour,)
+    parts: list[str] = []
+    for side in sides:
+        squares = sorted(board.pieces(kind, side))
+        label = (
+            ("White" if side == chess.WHITE else "Black") + " " + chess.piece_name(kind)
+        )
+        if not squares:
+            parts.append(f"no {label}s left")
+            continue
+        where = ", ".join(chess.square_name(sq) for sq in squares)
+        parts.append(f"{label}{'' if len(squares) == 1 else 's'} on {where}")
+    return "; ".join(parts)
+
+
 def _piece_claim(
     board: chess.Board, claim: str, colour: "chess.Color | None" = None
 ) -> "tuple[str, str]":
@@ -1095,7 +1200,17 @@ def _piece_claim(
             if piece is None:
                 return "wrong", "empty"
             if piece.piece_type != chess.PAWN or piece.color != colour:
-                return "wrong", _name(piece)
+                # **Name what was claimed, not only what is there.** A bare square carries no
+                # piece, so `g3: a Black knight` reads as the claim rather than the correction —
+                # and a model read it exactly that way, spending 7,938 tokens in one round
+                # re-deriving the FEN rank by rank to find a knight it had never claimed. Its
+                # own words: "the error message clearly states that `g3: a Black knight` is
+                # incorrect." The lettered form (`Pg3: a Black knight`) does not have the
+                # problem because the claim is visible on the left; this puts it back.
+                #
+                # Only on the piece case. `g3: empty` cannot be misread as a restatement.
+                side = "White" if colour == chess.WHITE else "Black"
+                return "wrong", f"{_name(piece)}, not a {side} pawn"
             return "right", ""
         # **The letter form claims a piece, not a colour.** `Rf8` and `rf8` both mean "a rook on
         # f8", and the reply names the colour without scoring it — see `_COLOUR_GROUP` for the
@@ -1107,12 +1222,15 @@ def _piece_claim(
         # docstring is.
         piece = board.piece_at(chess.parse_square(name))
         want = chess.Piece.from_symbol(letter)
-        if piece is None:
-            return "wrong", "empty"
-        if piece.piece_type != want.piece_type:
-            return "wrong", _name(piece)
-        if colour is not None and piece.color != colour:
-            return "wrong", _name(piece)
+        if (
+            piece is None
+            or piece.piece_type != want.piece_type
+            or (colour is not None and piece.color != colour)
+        ):
+            # Both halves of what the model needs: what the square holds, and where the piece
+            # it was looking for actually is. See `_whereabouts`.
+            here = f"{name} is empty" if piece is None else f"{_name(piece)} on {name}"
+            return "wrong", f"{here}, {_whereabouts(board, want.piece_type, colour)}"
         return "right", ""
 
 
@@ -1174,11 +1292,53 @@ def _off_line(
     return best
 
 
-def tools(
+def repeat_guard() -> "Callable[[tuple, Callable[[], str]], str]":
+    """One position's record of what it has been asked, and what it answered.
+
+    Returns `once(key, produce)`: the first time a key is seen it calls `produce` and keeps the
+    answer; after that it hands that answer straight back, prefixed with ALREADY ANSWERED.
+
+    **Not a refusal.** It withholds nothing — the original reply is quoted in full — because
+    withholding is what taught a model to work around it: *"add a dummy move to force a
+    re-evaluation"*, which changes the position being checked and makes the answer stop
+    describing the claim. What it does is tell the model the answer will not move, and stop
+    `evaluate` counting the same claims once per time it asked.
+
+    Every tool a position can call twice uses this, on the reasoning that a repeat is not a
+    mistake in any one tool — it is a model deciding the tool is wrong and hoping a second ask
+    disagrees with the first. It cannot: these are pure functions of (position, arguments).
+    Measured: 18 identical repeats in 438 `check_motif` calls, one of which was a single
+    position asking the same question sixteen times and reaching the round cap.
+
+    One record per position — built where a position's tools are built, and never shared between
+    them, since the SDK answers a call on the thread that made the request.
+    """
+    asked: dict[tuple, str] = {}
+
+    def once(key: tuple, produce: "Callable[[], str]") -> str:
+        if key in asked:
+            return (
+                "ALREADY ANSWERED — you asked this exact question earlier. It will not change: "
+                "these tools are the same function of the same position every time. The answer "
+                f"was:\n{asked[key]}\nAccept it, or ask something different — asking again "
+                "costs you a round and settles nothing."
+            )
+        asked[key] = got = produce()
+        return got
+
+    return once
+
+
+def _checkers(
     fen: str,
     mainlines: "list[list[str]] | None" = None,
-) -> "list[Callable[..., str]]":
-    """The two checking tools, bound to the position under analysis.
+) -> "dict[str, Callable[..., str]]":
+    """Every checker implemented here, bound to the position under analysis, by name.
+
+    Not all of them are offered to the model — `tools` is that list. This one exists because a
+    checker the model cannot call is still worth having: the recorded corpus replays historical
+    `check_board` calls through it, and anything scoring an answer after the fact wants the
+    adjudicator without handing the model a probe.
 
     `mainlines` is the engine's line as move lists, from `playout.line_moves` — the same data
     `playout.line_text` renders for the model, handed over rather than parsed back out of the
@@ -1190,23 +1350,9 @@ def tools(
     docstrings below are model-facing.
     """
     root = chess.Board(fen)
-    # **A repeated identical call is answered again, not refused.** It was refused once, on the
-    # reasoning that the tools are pure functions of (position, claim) so the second answer is
-    # provably the first — and that a model which did not accept an answer will not accept it
-    # twice. `lLUnJOh8_41` was the case for it: four consecutive calls with the same invented
-    # FEN, the model editing only `Kh1` to `Kg1` between them.
-    #
-    # Removed after watching what it actually caused. A model told its question was closed does
-    # not move on, it works around the check — recorded reasoning: *"the tool thinks this is a
-    # duplicate request, even though the FEN is different ... My initial thought is to either
-    # tweak the claims I'm making, add a dummy move to force a re-evaluation."* That is worse
-    # than the loop it was for: a dummy ply changes which position is checked, so the answer no
-    # longer describes the claim, and the harness cannot tell a real check from a dodge.
-    #
-    # The key made it worse by design. `fen` was excluded from it, so two calls about genuinely
-    # different positions collided whenever the moves and claims matched — the tool refusing a
-    # question it had never been asked. Loops are bounded by `MAX_TOOL_ROUNDS` and the token
-    # budget, which cost nothing when things go well; this cost a model its way forward.
+    # What this position has already been asked. See `repeat_guard` for why a repeat is
+    # answered rather than refused, and what removing it cost.
+    once = repeat_guard()
     # The line's own moves, so a checked sequence can be told from a search.
     mainlines = [m for m in (mainlines or []) if m]
 
@@ -1253,6 +1399,12 @@ def tools(
         either colour. A bare square, "f8", asks what stands there. You can also spell one out:
         "Black Rook at f8".
         """
+        # The fen is in the key because this tool still takes one; dropping it is
+        # what once made two different positions collide as a duplicate.
+        return once(("board", str(fen).strip(), moves.strip(), claims.strip()),
+                    lambda: _board(fen, moves, claims))
+
+    def _board(fen: str, moves: str, claims: str) -> str:  # noqa: C901
         note = fen_note(root, fen)
         if strayed := _strayed(moves):
             return note + strayed
@@ -1307,14 +1459,13 @@ def tools(
         body = ("\n" + "\n".join(lines)) if lines else ""
         return f"{note}{head} — {where}: {', '.join(parts)}.{body}{helper}"
 
-    def check_motif(
-        fen: str = "", moves: str = "", motif: str = "", squares: str = ""
-    ) -> str:
+    def check_motif(moves: str = "", motif: str = "", squares: str = "") -> str:
         """Check a tactical claim about a position, including one you have not reached yet.
 
-        Confirms or refutes one claim you name. It never lists what a position holds, so
-        there is nothing to be had by asking whether a motif is there — you say it is, this
-        agrees or does not.
+        Confirms or refutes one claim you name. It never lists the motifs a position holds, so
+        there is nothing to be had by asking whether one is there — you say it is, this agrees
+        or does not. (Where the pieces are is a different question, and `get_piece_positions`
+        answers it in full.)
 
         **Call it before you write the words pin, fork, skewer, battery, discovered check,
         double check, hanging, undefended or loose — every time, including in passing while
@@ -1325,7 +1476,9 @@ def tools(
         Do not call it on a line more than two plies off the one you were given: that is
         refused and checks nothing.
 
-        fen, moves  as in check_board.
+        moves       the sequence from the position under analysis up to **and including**
+                    the move that puts the motif on the board. Never stop one move short of
+                    it: a fork that only exists after Nf2+ is not there before it.
         motif       exactly one of the seven below.
         squares     the claim, in that motif's format:
 
@@ -1337,9 +1490,12 @@ def tools(
           double_check      the move giving it         Rh2+
           hanging           one square                 e5
 
-        Order matters for pin and skewer; not for fork targets or battery squares. For the two
-        check motifs the move is not yet played, so `moves` must stop before it: to test Nxd1+
-        after 1... Nf2+ 2. Kg1, pass moves="Nf2+ Kg1", squares="Nxd1+".
+        Order matters for pin and skewer; not for fork targets or battery squares.
+
+        For `discovered_check` and `double_check` the claim *is* a move, so write that move at
+        the end of `moves` like any other and name it again in `squares`: to test Nxd1+ after
+        1... Nf2+ 2. Kg1, pass moves="Nf2+ Kg1 Nxd1+", squares="Nxd1+". Leaving it off `moves`
+        also works and answers the same, so there is one rule to remember, not two.
 
         **A refutation is an answer, not a hint to guess again.** If the motif is not there,
         it is not there — do not retry with other squares.
@@ -1349,13 +1505,15 @@ def tools(
         exception — it plays the whole exchange out and answers yes only if taking there wins
         material, so a piece defended from behind through its own attacker is not hanging.
 
-        Example: moves="Qe6", motif="fork", squares="e6>c4-e1".
+        Example: moves="Qe6", motif="fork", squares="e6>c4-e1" — Qe6 is the move that makes
+        the fork, and it is in `moves`.
         """
 
         # The reply is computed in here so the repeat check and the recording can wrap all
         # thirteen of its exits at once, rather than being repeated at each of them.
         def reply() -> str:
-            note = fen_note(root, fen)
+            # No note: the position is not a parameter, so there is no board to have drifted.
+            note = ""
             kind = normalise_motif(motif)
             if kind not in MOTIFS:
                 missing = (
@@ -1376,8 +1534,11 @@ def tools(
             # move is played from, and said so twice. Judged there rather than refused — this
             # measures board sense, not argument discipline, and a model that has found a real
             # discovered check should not lose it to a duplicated ply.
-            if (kind in ("discovered_check", "double_check") and sans
-                    and parse.clean_move(sans[-1]) == parse.clean_move(claim)):
+            if (
+                kind in ("discovered_check", "double_check")
+                and sans
+                and parse.clean_move(sans[-1]) == parse.clean_move(claim)
+            ):
                 board = board.copy()
                 board.pop()
                 sans = sans[:-1]
@@ -1407,7 +1568,7 @@ def tools(
                         f"{note}REFUTED — a king is never hanging: it cannot be taken, so there "
                         f"is no exchange to win. The {side} king on {claim.lower()} is "
                         f"{'in check' if in_check else 'not in check'}. Ask about check with "
-                        f'check_board(claims="check").'
+                        "get_piece_positions reports check."
                     )
                 is_hanging, detail = hanging(board, square)
                 return f"{note}{'CONFIRMED' if is_hanging else 'REFUTED'} — {where}, {detail}"
@@ -1429,9 +1590,80 @@ def tools(
                 f"{_why_not(board, kind, claim)}"
             )
 
-        return reply()
+        # Normalised, so "Fork" and "fork" are one question rather than two.
+        return once(("motif", moves.strip(), normalise_motif(motif), squares.strip()), reply)
 
-    return [check_board, check_motif]
+    def get_piece_positions(moves: str = "") -> str:
+        """Where every piece stands, in this position or in one the line reaches.
+
+        Call it instead of working a square out. The board is also written above the line in
+        your instructions; this is the same listing after any sequence you name.
+
+        moves  SAN played from the position under analysis, space separated ("Kf8 Qh8+");
+               empty = the position as it stands. Move numbers optional. Do not go more than
+               two plies off the line you were given: that is refused and answers nothing.
+        """
+        return once(("positions", moves.strip()), lambda: _positions(moves))
+
+    def _positions(moves: str) -> str:
+        note = ""
+        if strayed := _strayed(moves):
+            return note + strayed
+        board, sans, error = replay(root, moves)
+        if board is None:
+            return note + error
+        rows = piece_lines(board)
+        turn = "White" if board.turn == chess.WHITE else "Black"
+        state = "in check" if board.is_check() else "not in check"
+        if board.is_checkmate():
+            state = "checkmated"
+        elif board.is_stalemate():
+            state = "stalemated"
+        return (
+            # `.capitalize()` would lowercase the SAN that follows it — "28... nb3".
+            f"{note}{_upper_first(_after(root, sans))}, {turn} to move, {state}.\n"
+            + "\n".join(rows)
+        )
+
+    return {
+        "check_board": check_board,
+        "check_motif": check_motif,
+        "get_piece_positions": get_piece_positions,
+    }
+
+
+def all_checkers(
+    fen: str, mainlines: "list[list[str]] | None" = None
+) -> "dict[str, Callable[..., str]]":
+    """Every checker, offered to the model or not. For replay and for scoring after the fact."""
+    return _checkers(fen, mainlines)
+
+
+def tools(
+    fen: str,
+    mainlines: "list[list[str]] | None" = None,
+) -> "list[Callable[..., str]]":
+    """The checkers the model is offered, in the order it reads them.
+
+    **`check_board` is implemented and not offered.** Every claim it ever adjudicated —
+    602 of 604 across the recorded runs, the rest unreadable — is answered by
+    `get_piece_positions`, which returns the same squares plus the side to move and the check
+    state. The two are not complements; they are the same information through opposite doors,
+    and the door that makes the model assert the board first is the expensive one. Where a piece
+    stands is bookkeeping, not analysis (see this module's docstring), so it is given rather than
+    demanded.
+
+    What that costs, stated plainly: `check_board` produced the board-accuracy metric, and
+    without it a board error in the model's prose is neither corrected nor counted. `all_checkers`
+    is what a post-hoc scorer would use to get it back without giving the model something to
+    probe with.
+    """
+    made = _checkers(fen, mainlines)
+    # Declared in the order they are meant to be used: read the board, then make claims about
+    # it. The model reads these top to bottom, `check_motif`'s `moves` line points at
+    # `get_piece_positions` for its format, and a forward reference to a tool further down the
+    # list is a worse instruction than a backward one.
+    return [made["get_piece_positions"], made["check_motif"]]
 
 
 def _matches_move(found: list[str], claim: str) -> bool:

@@ -775,6 +775,36 @@ table.playout tr.branch td.no { color: #7fa8d0; }
 .tool-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
 .tool-head .mv { font-weight: 600; font-family: ui-monospace, Menlo, monospace; }
 .tool-ok { color: #7fc98a; font-size: 12px; }
+
+/* One round of the tool loop. Indented under its header so a position reads as a sequence of
+   turns rather than a flat list — which is the whole reason the per-round record exists. */
+.tool-round + .tool-round { margin-top: 16px; }
+.tool-round .tool-call { margin-left: 12px; }
+.round-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid #2a2a2a;
+  margin-bottom: 6px;
+}
+.round-no { font-weight: 600; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; }
+/* Tabular figures so the token columns line up down the page; scanning for the round that
+   generated ten times its neighbours is the point of showing them at all. */
+.round-cost {
+  display: flex;
+  gap: 10px;
+  font-size: 12px;
+  color: #7d7d7d;
+  font-variant-numeric: tabular-nums;
+}
+.round-think summary {
+  font-size: 12px;
+  color: #7d7d7d;
+  cursor: pointer;
+  margin-bottom: 4px;
+}
 .pg-text {
   margin: 0;
   /* The prompt column is long and the answer column is not; capping both and letting them

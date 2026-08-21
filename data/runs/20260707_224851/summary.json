@@ -27,5 +27,6 @@
     "cached_tokens": 0,
     "total_tokens": 70318
   },
-  "seed": 0
+  "seed": 0,
+  "note": "gemini-pro on `smoke`, sync. One parse failure \u2014 a runaway at the API's own thinking ceiling. First sighting of the failure mode that later set MAX_TOKENS_PER_POSITION."
 }

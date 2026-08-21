@@ -20,5 +20,6 @@
     "top_p": 1.0
   },
   "usage": {},
-  "seed": 0
+  "seed": 0,
+  "note": "gemma2b on the 100-position set, sync and local. Confirms the smoke result holds at scale: 65.8% legal, 17% played-move match. Establishes that the legality deficit is the model, not the sample."
 }

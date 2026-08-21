@@ -27,5 +27,6 @@
     "cached_tokens": 0,
     "total_tokens": 30332
   },
-  "seed": 0
+  "seed": 0,
+  "note": "Repeat of the flash smoke run minutes later, sync. 80% -> 90% played-match on identical input, which is the first evidence that temperature 0 is not determinism here."
 }

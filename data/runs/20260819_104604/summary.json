@@ -116,5 +116,6 @@
   "sdk_retries": {
     "total": 0,
     "timeouts": 0
-  }
+  },
+  "note": "After the claim-scoring rework: bare squares under a White:/Black: heading read as pawn claims (195 had been silently unscored), relative pins detected, a king can never hang, unreadable counted apart from wrong. Testing that being more forgiving did not flatter the model."
 }

@@ -224,14 +224,24 @@ POSITION_DEADLINE_S: float = 600.0
 #
 # A backstop, not the real bound — `MAX_TOKENS_PER_POSITION` is. It survives because each round
 # re-sends the whole conversation, so input cost grows quadratically in a way the token budget
-# does not see. Raising it to 40, with a timeout raise, made the slow tail worse rather than
-# better; a run whose median climbs near this wants a prompt fix, not a bigger number here. The
-# recorded runs median 7 rounds on both `puzzles-hard10` and `smoke`, against the 6 and 8
-# measured when this was written, and 9 of those 80 positions ended at the cap.
+# does not see: across the recorded runs a 3-round position averages 12,832 input tokens, a
+# 6-round one 29,028, a 9-round one 52,522 and a 12-round one 75,692.
+#
+# **Raised 12 -> 20 on 2026-08-21**, with `get_piece_positions`. The cap was binding on 9 of 80
+# recorded positions (11%), and those nine are already 20% of all input spend — so this is the
+# expensive end of the distribution and the raise is paid for by the positions that reach it,
+# not by the median, which is 7 and unmoved. What makes it worth doing now is that the new tool
+# removes the commonest reason a position ran long: rounds spent working out where a piece
+# stands, one square at a time. If the median climbs toward this number the answer is a prompt
+# fix, not a bigger number here.
+#
+# 40 was tried once and is the counter-example — raised together with the request timeout, it
+# made the slow tail worse rather than better. 20 moves one dial, and `POSITION_DEADLINE_S`
+# still bounds the wall clock either way.
 #
 # Exhausting it costs the checking, not the answer: `_tool_loop` always follows with a forced
 # answer turn, so the position answers mid-checking and flags `rounds_exhausted`.
-MAX_TOOL_ROUNDS: int = 12
+MAX_TOOL_ROUNDS: int = 20
 
 # The gemma2b variant emits a long chain-of-thought before the answer XML.
 # Measured response lengths are ~900-1100 generated tokens, so 4096 is comfortable

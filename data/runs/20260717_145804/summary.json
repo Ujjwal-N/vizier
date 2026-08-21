@@ -23,5 +23,6 @@
     "input_tokens": 3334,
     "output_tokens": 13706
   },
-  "seed": 0
+  "seed": 0,
+  "note": "Third gemma4b smoke run, confirming the batched-inference result was not a fluke. Identical 60.9 / 0.0. This pair is why MLX batching was removed entirely."
 }

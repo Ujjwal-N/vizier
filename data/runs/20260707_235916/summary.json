@@ -23,5 +23,6 @@
     "input_tokens": 334019,
     "output_tokens": 1104895
   },
-  "seed": 0
+  "seed": 0,
+  "note": "gemma2b on the full 1000, sync and local, overnight. 70.6% legal / 42.3% all-legal \u2014 the definitive statement of the grounding deficit, and the baseline every later model is read against."
 }

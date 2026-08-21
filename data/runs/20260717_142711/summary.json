@@ -23,5 +23,6 @@
     "input_tokens": 3334,
     "output_tokens": 13938
   },
-  "seed": 0
+  "seed": 0,
+  "note": "gemma4b on `smoke`, first run of the larger local model. 70.8% legal against e2b's 65.5%: better, still nowhere near usable."
 }

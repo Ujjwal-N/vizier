@@ -23,5 +23,6 @@
     "input_tokens": 309606,
     "output_tokens": 137206
   },
-  "seed": 0
+  "seed": 0,
+  "note": "c1-4b on all 800 of `puzzles-strat`. 36.6% solved against the paper's claimed 48.3% on a comparable set \u2014 the reproduction check, and it does not fully reproduce."
 }

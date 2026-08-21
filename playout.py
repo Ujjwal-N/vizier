@@ -614,30 +614,39 @@ def _reply(
 ) -> dict[str, object]:
     """The opponent's reply, and every other reply worth naming.
 
-    **The line follows best play.** Stockfish's move is the one played; maia's, at each rating,
-    become alternatives when they differ — what a strong human would have done, and a weaker
-    one. OPPONENT_ELOS has why there are two of them.
+    **The line follows the human reply while that costs nothing, and best play the moment it
+    does.** maia at the strongest rating in OPPONENT_ELOS leads; when its move gives away
+    BRANCH_WIN_GAP or more against Stockfish's, Stockfish takes over the line for that ply and
+    the human move drops to a sideline. Every other reply — Stockfish's when it is not followed,
+    maia's at the weaker rating — is recorded as an alternative.
 
-    It used to be the other way round, the line following maia and best play parenthesised, so
-    that a line showed what actually happens against a human. That is the wrong main line for
-    what this is used for. The model is asked to narrate the line and is handed its final
-    position with an evaluation; when the line follows a human mistake, that evaluation is of a
-    position best play refutes, and the model is scored on justifying a win that is not there.
-    Measured on 20 positions: best play differed at 30 of 74 opponent plies, giving away a
-    median 1.9 win% but as much as 40.8 — and only 4 of the 30 crossed BRANCH_WIN_GAP, so the
-    other 26 went into the main line with nothing to mark them. Narrate the best line, explore
-    the mistakes in parentheses.
+    The threshold is BRANCH_WIN_GAP rather than a number of its own, and deliberately: it
+    already means "far enough away to be worth showing as a separate line". A human move inside
+    it lands somewhere materially the same as best play, so following it costs the reader
+    nothing and buys a continuation a real opponent would actually play; a human move outside it
+    would have been forked anyway, which is the definition of a mistake worth stepping around
+    rather than narrating. One number, and the two questions it answers are the same question.
 
-    Each alternative is priced by how far its win chance sits from **the move the line
-    follows** — the two positions the fork would show side by side. That is now the distance
-    from best play, which is what "how bad is this mistake" means, and every alternative is by
-    construction no better than the line. `None` when a position could not be evaluated."""
+    This is the second inversion. It first followed maia unconditionally, which was wrong for the
+    reason the whole trailer exists: the model is handed the final position with an evaluation,
+    and when the line follows a human blunder that evaluation describes a position best play
+    refutes — the model is then scored on justifying a win that is not there. Measured over 20
+    positions, best play differed at 30 of 74 opponent plies, giving away a median 1.9 win% but
+    as much as 40.8, and only 4 of the 30 crossed BRANCH_WIN_GAP. So 26 of those 30 were
+    harmless and are exactly what this now keeps: the median divergence costs almost nothing,
+    and following it is what makes the line look like a game rather than an engine printout.
+
+    Each alternative is priced by how far its win chance sits from **the move the line follows**
+    — the two positions a fork would show side by side. An alternative is no longer guaranteed
+    to be the worse move: when the line follows maia, Stockfish's reply is an alternative that
+    is very slightly better, by less than BRANCH_WIN_GAP by construction. `None` when a position
+    could not be evaluated."""
     mover = board.turn
     sf_uci = _legal(board, info.get("best_move"))
 
     picks: list[
         tuple[str, str]
-    ] = []  # (label, uci) — the human replies, as alternatives
+    ] = []  # (label, uci) — the human replies, strongest rating first
     for elo in elos:
         moves = engines.maia_moves(board.fen(), elo)
         uci = _legal(board, moves[0]["uci"]) if moves else None
@@ -649,16 +658,34 @@ def _reply(
             return {"uci": None, "agents": [], "alts": []}
         return {"uci": picks[0][1], "agents": ["maia"], "alts": []}
 
-    follow = sf_uci
-    agents = ["sf", "maia"] if picks and picks[0][1] == sf_uci else ["sf"]
-
     def win(uci: str) -> "float | None":
         probe = board.copy(stack=False)
         probe.push(chess.Move.from_uci(uci))
         return _mover_win(evaluate(probe.fen(), cache), mover)
 
-    # The followed move is the baseline: an alternative earns a fork by leaving the position
-    # somewhere materially different from where the line goes.
+    # The human reply leads unless it gives too much away. Directional, not absolute: maia
+    # landing *better* than Stockfish is no reason to abandon it, and rounding can put it there.
+    follow = sf_uci
+    human = picks[0][1] if picks else None
+    if human is not None and human != sf_uci:
+        best_w, human_w = win(sf_uci), win(human)
+        if (
+            best_w is not None
+            and human_w is not None
+            and best_w - human_w < BRANCH_WIN_GAP
+        ):
+            follow = human
+
+    if follow != sf_uci:
+        agents = ["maia"]
+    elif human == sf_uci:
+        agents = [
+            "sf",
+            "maia",
+        ]  # they chose the same move; both are right about this ply
+    else:
+        agents = ["sf"]
+
     base = win(follow)
 
     def priced(label: str, uci: str) -> dict[str, object]:
@@ -674,11 +701,12 @@ def _reply(
             "cost": cost,
         }
 
-    # Strongest rating first, so MAX_BRANCHES is spent on the mistake a real opponent is most
-    # likely to make rather than on the weakest player's.
+    # Best play first when it is not the line, then the human replies by descending rating: a
+    # reader wants to know what the engine would have done before what a weaker player might,
+    # and MAX_BRANCHES is spent in that order.
     alts: list[dict[str, object]] = []
     seen = {follow}
-    for label, uci in picks:
+    for label, uci in [("best play", sf_uci), *picks]:
         if uci in seen:
             continue
         seen.add(uci)
@@ -902,14 +930,14 @@ def _fmt(v: object, suffix: str = "") -> str:
 def _whose(alt: Mapping[str, object]) -> str:
     """How to introduce an alternative reply in prose, by who would have played it.
 
-    Every alternative a freshly computed tree carries is a human reply: the line follows
-    Stockfish and `_reply` labels what maia would have played instead, one label per rating
-    ("maia 1500"), so what this returns is "a maia 1500 opponent would have played".
+    Two shapes reach this now, because the line no longer always follows the same engine. When
+    Stockfish leads, every alternative is a human reply labelled by rating ("maia 1500") and
+    this returns "a maia 1500 opponent would have played". When the human reply leads, which it
+    does while it costs less than BRANCH_WIN_GAP, Stockfish's move is the alternative and
+    carries `best play`.
 
-    The `best play` branch and the untyped fallback are the shape from before the line and the
-    branches swapped places, when the line followed maia and Stockfish was the alternative. No
-    fresh tree reaches either, and no `by` is stored anywhere, so they only ever answer for a
-    tree still in memory from before that change."""
+    The untyped fallback is older than both and answers for a tree still in memory from before
+    `by` was written at all; nothing stores one, so it cannot come off disk."""
     by = alt.get("by")
     if by == "best play" or not isinstance(by, str):
         return "best play was"
@@ -1093,7 +1121,13 @@ def lichess_url(result: Mapping[str, object], *, forks: bool = True) -> str:
 
 # One label for every line. Naming the ending instead was tried three ways and reverted; the
 # README says why, under "Every line ends the same way".
-_POSITION = "Position"
+#
+# **The FEN it used to carry is gone.** It was the last board this arm handed a model in an
+# encoding a model reads badly, and it was read badly: one position spent 7,938 generated tokens
+# in a single round expanding `1P2q1PP` rank by rank, out loud, and got it wrong. Nothing is lost
+# — the moves are above it and `get_piece_positions` answers for any point along them, spelled
+# out. The evaluation stays, because that is the part the line cannot show on its own.
+_POSITION = "Position after"
 
 
 def terminals(result: Mapping[str, object]) -> list[dict[str, object]]:
@@ -1182,10 +1216,14 @@ def pgn(
     ends = terminals(result) if forks else terminals(result)[:1]
     lines = []
     for t in ends:
-        where = "" if t["line"] == "main" else f" of the {t['line']} line"
-        score = f" — evaluation {t['eval']}" if t["eval"] else ""
-        lines.append(f"{_POSITION}{where}: {t['fen']}{score}")
-    return "\n\n".join([text, "\n".join(lines)])
+        # Without the FEN, a line whose evaluation is absent has nothing left to say — the moves
+        # above already ended it, and a decided position is given no evaluation on purpose (see
+        # `evaluate`). Printing the label alone would be a heading over nothing.
+        if not t["eval"]:
+            continue
+        where = "the line" if t["line"] == "main" else f"the {t['line']} line"
+        lines.append(f"{_POSITION} {where} — evaluation {t['eval']}")
+    return "\n\n".join([text, "\n".join(lines)]) if lines else text
 
 
 # --- the whole engine-derived answer for one position ------------------------
@@ -1348,9 +1386,13 @@ def _print_tree(result: Mapping[str, object]) -> None:
         for alt in alts_of(p):
             who = str(alt.get("by") or "best play")
             cost = _fmt(alt.get("cost"), "%")
+            # `cost` is an absolute distance from the followed move, so the word in front of it
+            # has to say which way. A human alternative is worse and costs; `best play` as the
+            # alternative is better, and calling that a cost reads as the opposite of the truth.
+            gap = "better by" if who == "best play" else "costs"
             if not alt.get("branched"):
                 why = _UNBRANCHED.get(str(alt.get("reason")), "not played out")
-                print(f"      └─ {who} preferred {alt['san']} (costs {cost}) — {why}")
+                print(f"      └─ {who} preferred {alt['san']} ({gap} {cost}) — {why}")
                 continue
             sub = list(alt["plies"])  # type: ignore[arg-type]
             print(

@@ -1,0 +1,120 @@
+{
+  "dataset": "smoke",
+  "n_positions": 3,
+  "n_parse_fail": 0,
+  "total_candidate_moves": 5,
+  "legal_candidate_moves": 5,
+  "candidate_legal_pct": 100.0,
+  "positions_all_candidates_legal": 3,
+  "all_candidates_legal_pct": 100.0,
+  "positions_played_move_matched": 2,
+  "played_move_matched_pct": 66.7,
+  "avg_candidates_per_position": 1.67,
+  "model": "gemini-flash",
+  "model_id": "gemini-3.5-flash",
+  "provider": "gemini",
+  "prompt_style": "xml",
+  "generation": {
+    "max_tokens": null,
+    "temp": 0.0,
+    "top_p": 1.0
+  },
+  "usage": {
+    "input_tokens": 82622,
+    "thinking_tokens": 11188,
+    "output_tokens": 2182,
+    "cached_tokens": 13964,
+    "total_tokens": 95992,
+    "generated_tokens": 13370
+  },
+  "seed": 0,
+  "tools": {
+    "calls_by_tool": {
+      "check_motif": 9,
+      "get_best_moves": 3,
+      "get_critical_line": 3,
+      "get_piece_positions": 4
+    },
+    "calls_per_position": {
+      "mean": 6.33,
+      "median": 5,
+      "max": 11
+    },
+    "checks_per_position": {
+      "mean": 3,
+      "median": 2,
+      "max": 7
+    },
+    "checks": {
+      "confirmed": 5,
+      "refuted": 4,
+      "error": 0
+    },
+    "claims": {
+      "right": 1,
+      "wrong": 1,
+      "unreadable": 0
+    },
+    "claims_right_pct": 50.0,
+    "claims_by_horizon": {
+      "root": {
+        "right": 0,
+        "wrong": 1,
+        "unreadable": 0,
+        "right_pct": 0.0
+      },
+      "future": {
+        "right": 1,
+        "wrong": 0,
+        "unreadable": 0,
+        "right_pct": 100.0
+      }
+    },
+    "future_plies": {
+      "mean": 3.43,
+      "median": 4,
+      "max": 5
+    },
+    "health": {
+      "calls_band": [
+        5,
+        20
+      ],
+      "positions_below_calls_band": 1,
+      "positions_above_calls_band": 0,
+      "token_band": 8000,
+      "positions_over_tokens": 0,
+      "max_generated_tokens": 5543,
+      "positions_budget_capped": 0,
+      "checks_clean_pct": 100.0
+    },
+    "checks_on_line": 4,
+    "checks_off_line": 5,
+    "checks_refused": 0,
+    "interface_faults": {},
+    "interface_faults_total": 0,
+    "chess_faults": {},
+    "chess_faults_total": 0,
+    "motifs_named": 3,
+    "motifs_unchecked": 0,
+    "motifs_unchecked_by_kind": {},
+    "positions_with_unchecked_motif": 0,
+    "positions_verified": 2,
+    "positions_unverified": 1,
+    "positions_refuted": 2,
+    "positions_tool_error": 0,
+    "positions_fen_mismatch": 1,
+    "positions_capped": 0,
+    "positions_forced_answer": 0,
+    "positions_lost": 0
+  },
+  "playout_mode": "tool",
+  "workers": 3,
+  "thinking": "8000",
+  "max_tokens_per_position": 16000,
+  "sdk_retries": {
+    "total": 0,
+    "timeouts": 0
+  },
+  "note": "EXPERIMENT, contaminated \u2014 do not use. check_board withheld from the model, fen argument still present. 9 of 13 checking calls failed because the model omitted the fen and the tool answered 'I could not read that FEN'. That bug is what the run found."
+}

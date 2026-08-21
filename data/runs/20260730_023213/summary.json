@@ -28,5 +28,6 @@
   },
   "seed": 0,
   "batch_job": "batches/a75ck3psyiicez7e1kshw2ra96txng36cn8q",
-  "batch": true
+  "batch": true,
+  "note": "gemini-flash-lite on `smoke`, Batch. 50% matched against flash's 90% \u2014 the first point on the flash/flash-lite tier gap."
 }

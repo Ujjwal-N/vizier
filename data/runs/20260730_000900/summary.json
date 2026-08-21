@@ -29,5 +29,6 @@
   "seed": 0,
   "partial": true,
   "cancelled_after": 29,
-  "dataset_total": 100
+  "dataset_total": 100,
+  "note": "gemma-31b under the C1 prompt instead of XML \u2014 a pure prompt-format ablation, same model as 20260723_150422. Cancelled at 29 of 100 with 10 failures: the C1 prompt inflates its reasoning ~2.5x and pushes it past the timeout."
 }

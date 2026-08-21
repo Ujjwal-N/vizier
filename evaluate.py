@@ -215,7 +215,7 @@ def tool_stats(results: list[dict]) -> dict[str, object]:
         for call in calls:
             name = str(call.get("name"))
             per_tool[name] = per_tool.get(name, 0) + 1
-            if name in prompt_mod.ENGINE_TOOLS:
+            if name in prompt_mod.FACT_TOOLS:
                 continue
             checks += 1
             reply = str(call.get("response") or "")
@@ -415,6 +415,12 @@ def _claim_counts(reply: str, verdict: str, args: dict) -> dict[str, int]:
     # behaved than it was, which is no basis for tuning a prompt. Every other motif names the
     # squares of a specific relation, which reads as a claim.
     if str(args.get("motif") or "") == "hanging":
+        return out
+    # A repeat settles nothing new. `verify.repeat_guard` hands the original answer back in full, so
+    # its verdict line and its per-claim lines are still in the reply and would be counted a
+    # second time — the same claims scored once per time the model asked. Measured on `001aK`
+    # before the guard came back: nineteen refutations from three distinct questions.
+    if reply.startswith("ALREADY ANSWERED"):
         return out
     # Split the same way `verify` splits it, so the two cannot disagree about what counts as a
     # claim. A bare square is a question only when it was written outside a White:/Black: group;

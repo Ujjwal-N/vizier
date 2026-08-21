@@ -1,0 +1,120 @@
+{
+  "dataset": "puzzles-hard10",
+  "n_positions": 3,
+  "n_parse_fail": 0,
+  "total_candidate_moves": 3,
+  "legal_candidate_moves": 3,
+  "candidate_legal_pct": 100.0,
+  "positions_all_candidates_legal": 3,
+  "all_candidates_legal_pct": 100.0,
+  "positions_played_move_matched": 3,
+  "played_move_matched_pct": 100.0,
+  "avg_candidates_per_position": 1.0,
+  "model": "gemini-flash",
+  "model_id": "gemini-3.5-flash",
+  "provider": "gemini",
+  "prompt_style": "xml",
+  "generation": {
+    "max_tokens": null,
+    "temp": 0.0,
+    "top_p": 1.0
+  },
+  "usage": {
+    "input_tokens": 44408,
+    "thinking_tokens": 9601,
+    "output_tokens": 1605,
+    "cached_tokens": 0,
+    "total_tokens": 55614,
+    "generated_tokens": 11206
+  },
+  "seed": 0,
+  "tools": {
+    "calls_by_tool": {
+      "check_motif": 6,
+      "get_best_moves": 3,
+      "get_critical_line": 3,
+      "get_piece_positions": 3
+    },
+    "calls_per_position": {
+      "mean": 5,
+      "median": 5,
+      "max": 5
+    },
+    "checks_per_position": {
+      "mean": 2,
+      "median": 2,
+      "max": 3
+    },
+    "checks": {
+      "confirmed": 5,
+      "refuted": 1,
+      "error": 0
+    },
+    "claims": {
+      "right": 3,
+      "wrong": 0,
+      "unreadable": 0
+    },
+    "claims_right_pct": 100.0,
+    "claims_by_horizon": {
+      "root": {
+        "right": 2,
+        "wrong": 0,
+        "unreadable": 0,
+        "right_pct": 100.0
+      },
+      "future": {
+        "right": 1,
+        "wrong": 0,
+        "unreadable": 0,
+        "right_pct": 100.0
+      }
+    },
+    "future_plies": {
+      "mean": 5.33,
+      "median": 6,
+      "max": 6
+    },
+    "health": {
+      "calls_band": [
+        5,
+        20
+      ],
+      "positions_below_calls_band": 0,
+      "positions_above_calls_band": 0,
+      "token_band": 8000,
+      "positions_over_tokens": 0,
+      "max_generated_tokens": 4421,
+      "positions_budget_capped": 0,
+      "checks_clean_pct": 100.0
+    },
+    "checks_on_line": 6,
+    "checks_off_line": 0,
+    "checks_refused": 0,
+    "interface_faults": {},
+    "interface_faults_total": 0,
+    "chess_faults": {},
+    "chess_faults_total": 0,
+    "motifs_named": 4,
+    "motifs_unchecked": 0,
+    "motifs_unchecked_by_kind": {},
+    "positions_with_unchecked_motif": 0,
+    "positions_verified": 3,
+    "positions_unverified": 0,
+    "positions_refuted": 1,
+    "positions_tool_error": 0,
+    "positions_fen_mismatch": 0,
+    "positions_capped": 0,
+    "positions_forced_answer": 0,
+    "positions_lost": 0
+  },
+  "playout_mode": "tool",
+  "workers": 3,
+  "thinking": "8000",
+  "max_tokens_per_position": 16000,
+  "sdk_retries": {
+    "total": 0,
+    "timeouts": 0
+  },
+  "note": "Puzzles arm of the fen-free experiment (see 20260821_142258), 3 positions. 3/3 solved on five calls a position \u2014 the cleanest arm of the whole experiment, and the one with no FEN-argument failures at all."
+}

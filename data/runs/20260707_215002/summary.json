@@ -29,5 +29,6 @@
   },
   "seed": 0,
   "batch_job": "batches/s0l59nrmqo5nhilerh2ofzuem4hx6z9lwvty",
-  "batch": true
+  "batch": true,
+  "note": "Same smoke positions through the Batch API, to check that batch and sync score identically. They do (95.5% legal, 90% matched) \u2014 batch is a cost lever, not a quality one."
 }

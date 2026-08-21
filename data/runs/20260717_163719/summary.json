@@ -26,5 +26,6 @@
     "cached_tokens": 0,
     "total_tokens": 97678
   },
-  "seed": 0
+  "seed": 0,
+  "note": "First run on `puzzles-hard10`. gemini-flash matches the solution on 6 of 10 against 90% on ordinary positions \u2014 the run that proved puzzle rating works as a difficulty knob."
 }

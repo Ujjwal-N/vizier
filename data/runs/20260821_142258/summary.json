@@ -1,0 +1,122 @@
+{
+  "dataset": "smoke",
+  "n_positions": 3,
+  "n_parse_fail": 0,
+  "total_candidate_moves": 5,
+  "legal_candidate_moves": 5,
+  "candidate_legal_pct": 100.0,
+  "positions_all_candidates_legal": 3,
+  "all_candidates_legal_pct": 100.0,
+  "positions_played_move_matched": 2,
+  "played_move_matched_pct": 66.7,
+  "avg_candidates_per_position": 1.67,
+  "model": "gemini-flash",
+  "model_id": "gemini-3.5-flash",
+  "provider": "gemini",
+  "prompt_style": "xml",
+  "generation": {
+    "max_tokens": null,
+    "temp": 0.0,
+    "top_p": 1.0
+  },
+  "usage": {
+    "input_tokens": 80620,
+    "thinking_tokens": 13225,
+    "output_tokens": 2120,
+    "cached_tokens": 2928,
+    "total_tokens": 95965,
+    "generated_tokens": 15345
+  },
+  "seed": 0,
+  "tools": {
+    "calls_by_tool": {
+      "check_motif": 10,
+      "get_best_moves": 3,
+      "get_critical_line": 3,
+      "get_piece_positions": 3
+    },
+    "calls_per_position": {
+      "mean": 6.33,
+      "median": 4,
+      "max": 12
+    },
+    "checks_per_position": {
+      "mean": 3.33,
+      "median": 1,
+      "max": 9
+    },
+    "checks": {
+      "confirmed": 4,
+      "refuted": 5,
+      "error": 1
+    },
+    "claims": {
+      "right": 1,
+      "wrong": 3,
+      "unreadable": 0
+    },
+    "claims_right_pct": 25.0,
+    "claims_by_horizon": {
+      "root": {
+        "right": 0,
+        "wrong": 1,
+        "unreadable": 0,
+        "right_pct": 0.0
+      },
+      "future": {
+        "right": 1,
+        "wrong": 2,
+        "unreadable": 0,
+        "right_pct": 33.3
+      }
+    },
+    "future_plies": {
+      "mean": 2.2,
+      "median": 2,
+      "max": 3
+    },
+    "health": {
+      "calls_band": [
+        5,
+        20
+      ],
+      "positions_below_calls_band": 2,
+      "positions_above_calls_band": 0,
+      "token_band": 8000,
+      "positions_over_tokens": 0,
+      "max_generated_tokens": 7044,
+      "positions_budget_capped": 0,
+      "checks_clean_pct": 100.0
+    },
+    "checks_on_line": 6,
+    "checks_off_line": 4,
+    "checks_refused": 0,
+    "interface_faults": {},
+    "interface_faults_total": 0,
+    "chess_faults": {
+      "illegal_move": 1
+    },
+    "chess_faults_total": 1,
+    "motifs_named": 3,
+    "motifs_unchecked": 0,
+    "motifs_unchecked_by_kind": {},
+    "positions_with_unchecked_motif": 0,
+    "positions_verified": 2,
+    "positions_unverified": 1,
+    "positions_refuted": 1,
+    "positions_tool_error": 1,
+    "positions_fen_mismatch": 0,
+    "positions_capped": 0,
+    "positions_forced_answer": 0,
+    "positions_lost": 0
+  },
+  "playout_mode": "tool",
+  "workers": 3,
+  "thinking": "8000",
+  "max_tokens_per_position": 16000,
+  "sdk_retries": {
+    "total": 0,
+    "timeouts": 0
+  },
+  "note": "EXPERIMENT, 3 positions. check_board withheld AND the fen argument removed from every tool. Input fell 48% against 20260821_13* on the same positions (59% excluding the outlier) with quality unchanged, which is what motivated the new design."
+}

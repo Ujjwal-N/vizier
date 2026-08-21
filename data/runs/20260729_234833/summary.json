@@ -23,5 +23,6 @@
     "input_tokens": 39206,
     "output_tokens": 17408
   },
-  "seed": 0
+  "seed": 0,
+  "note": "c1-4b on `puzzles-hard100`. 28% solved, matching its hard10 result at ten times the sample \u2014 the finetune's tactical ceiling, measured twice."
 }

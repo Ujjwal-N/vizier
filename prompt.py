@@ -109,8 +109,8 @@ not an engine: reason about plans, pawn structure, king safety, piece activity, 
 concrete ideas behind the moves. Do not produce numeric evaluations, centipawn scores, or \
 engine-style "best line" calculations."""
 
-_DECIDE = """Work the position out yourself — the reading has to be yours, and nothing here \
-will do it for you. Settle on one move, or two if a second is genuinely competitive; no more \
+_DECIDE = """Work the position out yourself — the reading has to be yours. The board and the \
+line are given; what they mean is not. Settle on one move, or two if a second is genuinely competitive; no more \
 than two."""
 
 # Strictly descriptive: what the position IS, never what is available to look at. What to do
@@ -134,8 +134,21 @@ _CHOICE_NOTE = {
     "necessity.",
 }
 
-# Four tools in two kinds needing different disciplines, hence two paragraphs rather than one
-# list.
+# Five tools in two kinds needing different disciplines, hence two paragraphs rather than one
+# list. The split is the one `FACT_TOOLS` makes: the first paragraph is the three that answer
+# with facts, the second the two that adjudicate a claim.
+#
+# `get_piece_positions` belongs with the facts, and upstream of the checkers, because that is the
+# order to use them in: read the board, then make claims about it. Put among the checkers it read
+# as a footnote to them, and a model that speculates a motif first has already spent the round
+# the tool exists to save.
+#
+# "or testing squares with `check_board`" names the failure it replaces rather than a good habit,
+# because the model found the bad one on its own: told the king was on g8 and wanting to be sure,
+# it submitted `Kh8` and `Kf8` as claims and read "empty" off both to triangulate. That is a
+# search, run through an adjudicator, for something it had already been handed — and two refuted
+# claims scored against it for asking. Naming the wrong tool by name is what makes the sentence
+# land on that, since "rather than working it out" reads as being about calculation alone.
 #
 # The engine pair is called every time, including when it confirms the model's move: every
 # position carries a line (playout.MIN_PLIES), and a model with no line does not stay silent
@@ -150,14 +163,16 @@ _CHOICE_NOTE = {
 _TOOL_FLOW = """Four tools. Call `get_best_moves` and `get_critical_line` every time, \
 including when the first confirms the move you chose: that is the calculation you cannot do \
 yourself, and where the concrete part of your justification comes from. If the engine's move \
-is not yours, work out what you missed and answer with theirs. More than one check can go in \
-the same turn: when two or three questions are ready at once — say a `check_board` on the \
-position after a move and a `check_motif` on the tactic in it — they can be asked together.
+is not yours, work out what you missed and answer with theirs. The board is given to you above and \
+`get_piece_positions` gives it to you again after any sequence, so never work out where a piece \
+stands. More than one check can go in the same turn: when two or three questions are ready at \
+once — say a `get_piece_positions` after a move and a `check_motif` on the tactic in it — they \
+can be asked together.
 
 **Do not calculate.** The line is the calculation and it is already done; your job is to put \
-it into words a player can use. `check_board` and `check_motif` are for describing positions \
-accurately — and, at most, for looking two plies off the line. Further than that is refused, \
-and refused means nothing was checked."""
+it into words a player can use. `check_motif` is \
+for describing positions accurately — and, at most, for looking two plies off the line. \
+Further than that is refused, and refused means nothing was checked."""
 
 # What the line *is* differs by position and must be said, because the same PGN means two
 # different things: out of a sharp position it is the forcing sequence and it decides, out of a
@@ -196,8 +211,8 @@ branches are the alternatives worth naming and they are enough."""
 # The closing rule is about how the answer reads: a settled view rather than a log of working,
 # because replaying the author's search is not what the reader came for.
 _ANSWER = """Respond with ONLY this XML and nothing else:
-<position_analysis>what is actually on the board and what the position turns on — which \
-pieces, which squares, what is threatened</position_analysis>
+<position_analysis>what the position turns on — which pieces, which squares, what is \
+threatened. Not an inventory of the board; that is given to you</position_analysis>
 <idea>a plan or theme in the position, in your own words</idea>
 <idea>another worth weighing</idea>
 <move>the move you would play, in standard algebraic notation</move>
@@ -261,7 +276,23 @@ def playout_prompt(fen: str, character: Mapping[str, str]) -> str:
     their prompt text is not recorded anywhere. The baseline arm does not come through
     this function at all: it is `build_messages` below, the harness's own prompt, used
     unchanged so the baseline is the real baseline rather than a restatement of it."""
-    blocks = [_OPENING, f"FEN: {fen}"]
+    # The FEN *and* the same listing `get_piece_positions` returns. ChessQA's causal result is
+    # that supplying the arrangement is what lifts a model — Gemini 2.5 Flash 24.1% -> 31.0% —
+    # because the failure is perception rather than reasoning, and a FEN is that arrangement in
+    # the one encoding a model reads worst. Watched live: a model given only the FEN spent a
+    # whole round expanding `1P2q1PP` rank by rank, out loud, and still got it wrong.
+    #
+    # Both, not the listing alone. The FEN is the position's identity — castling rights, the
+    # en-passant square and the halfmove clock are in it and in no line below it — and it is
+    # what every other part of this repo names a position by.
+    #
+    # One block, because the blocks below are joined by a blank line and a board split across
+    # one reads as two unrelated facts. `verify.piece_lines` rather than a formatter here, so
+    # the board a model is given is written exactly like the board it asks for later.
+    blocks = [
+        _OPENING,
+        f"FEN: {fen}\n" + "\n".join(verify.piece_lines(chess.Board(fen))),
+    ]
     if note := position_note(character):
         blocks.append(note)
     blocks.extend([_DECIDE, _TOOL_FLOW])
@@ -274,7 +305,12 @@ def playout_prompt(fen: str, character: Mapping[str, str]) -> str:
     return "\n\n".join([*blocks, _ANSWER, _CLAIM_RULES])
 
 
-def _best_moves_tool(moves: str) -> "Callable[[], str]":
+# What `verify.repeat_guard` hands back: `once(key, produce)`. Named here because both engine
+# tools take one and a bare Callable in two signatures says nothing about what it does.
+RepeatGuard = Callable[[tuple, Callable[[], str]], str]
+
+
+def _best_moves_tool(moves: str, once: RepeatGuard) -> "Callable[[], str]":
     """A zero-argument tool naming what the engine plays here, and nothing else.
 
     Deliberately the thinnest thing that answers "was I right": no evals, no line, no
@@ -283,7 +319,9 @@ def _best_moves_tool(moves: str) -> "Callable[[], str]":
     move, and a model that disagrees is wrong.
 
     The inner docstring here and in `_critical_line_tool` is what the SDK sends as the tool
-    description, so both are written for the model."""
+    description, so both are written for the model — and why the repeat guard is taken as an
+    argument rather than wrapped around the result, which would leave the description on the
+    wrong function."""
 
     def get_best_moves() -> str:
         """The move the engine plays in the position under analysis, and a credible
@@ -295,12 +333,12 @@ def _best_moves_tool(moves: str) -> "Callable[[], str]":
         is, and how much the move wins by, are not things this can tell you, so do not put
         numbers on them.
         """
-        return moves
+        return once(("best_moves",), lambda: moves)
 
     return get_best_moves
 
 
-def _critical_line_tool(line: str) -> "Callable[[], str]":
+def _critical_line_tool(line: str, once: RepeatGuard) -> "Callable[[], str]":
     """A zero-argument tool returning one position's precomputed line.
 
     Zero-argument and closed over the line on purpose: a `get_critical_line(fen)` would let the
@@ -320,21 +358,25 @@ def _critical_line_tool(line: str) -> "Callable[[], str]":
         takes no arguments and returns the same fixed line every time.
 
         Variations in parentheses are other moves that side might play there, not necessarily
-        better ones; the moves outside them are the line. After the moves comes the position
-        each line ends in, as a FEN, with its evaluation in pawns from White's point of view
-        (positive favours White). The line runs at least five plies, and past that until the
-        position is quiet enough to judge without calculating further — so unless the label
+        better ones; the moves outside them are the line. After the moves comes each line's
+        evaluation in pawns from White's point of view (positive favours White); play the moves
+        to reach the position it describes, or ask `get_piece_positions` for it. The line runs
+        at least five plies, and past that until the position is quiet enough to judge without
+        calculating further — so unless the label
         says otherwise the last position is far simpler to assess than the one you started
         from.
         """
-        return line
+        return once(("critical_line",), lambda: line)
 
     return get_critical_line
 
 
-def playout_tools(fen: str, best_moves: str, line: str,
-                  mainlines: "list[list[str]] | None" = None,
-                  ) -> "list[Callable[..., str]]":
+def playout_tools(
+    fen: str,
+    best_moves: str,
+    line: str,
+    mainlines: "list[list[str]] | None" = None,
+) -> "list[Callable[..., str]]":
     """The four callables `mode="tool"` promises, closed over one position.
 
     Two kinds, and the split is the design: the engine pair answers with facts a worker computed
@@ -345,9 +387,16 @@ def playout_tools(fen: str, best_moves: str, line: str,
 
     Here rather than at the call sites because `_TOOL_FLOW` names every tool and says when to
     call it: the instruction and the thing it instructs about have to change together."""
+    # The engine pair takes the same repeat guard the checkers use, passed in rather than
+    # wrapped around them: a wrapper would need the docstring copied onto it, and the docstring
+    # *is* the tool description the SDK sends. One function, one docstring, no copy to go stale.
+    #
+    # They take no arguments and return a fixed string, so a second call is always the model
+    # deciding the tool is wrong and hoping a re-ask disagrees. It cannot.
+    once = verify.repeat_guard()
     return [
-        _best_moves_tool(best_moves),
-        _critical_line_tool(line),
+        _best_moves_tool(best_moves, once),
+        _critical_line_tool(line, once),
         *verify.tools(fen, mainlines),
     ]
 
@@ -356,6 +405,12 @@ def playout_tools(fen: str, best_moves: str, line: str,
 # them from the checking pair. The checking tools are deliberately not listed as expected: they
 # are called as often as a position needs, and a position that needed none is not a failure.
 ENGINE_TOOLS: tuple[str, ...] = ("get_best_moves", "get_critical_line")
+
+# Tools that answer with a fact rather than adjudicate a claim, so nothing they return is the
+# model being right or wrong and `evaluate` must not score them as checks. Separate from
+# ENGINE_TOOLS, which means the pair every position is required to call — `get_piece_positions`
+# is optional and repeatable, like the checkers, but makes no claim, like the engine pair.
+FACT_TOOLS: tuple[str, ...] = ENGINE_TOOLS + ("get_piece_positions",)
 
 
 def tool_names() -> list[str]:

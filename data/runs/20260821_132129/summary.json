@@ -1,0 +1,123 @@
+{
+  "dataset": "puzzles-hard10",
+  "n_positions": 10,
+  "n_parse_fail": 0,
+  "total_candidate_moves": 10,
+  "legal_candidate_moves": 10,
+  "candidate_legal_pct": 100.0,
+  "positions_all_candidates_legal": 10,
+  "all_candidates_legal_pct": 100.0,
+  "positions_played_move_matched": 10,
+  "played_move_matched_pct": 100.0,
+  "avg_candidates_per_position": 1.0,
+  "model": "gemini-flash",
+  "model_id": "gemini-3.5-flash",
+  "provider": "gemini",
+  "prompt_style": "xml",
+  "generation": {
+    "max_tokens": null,
+    "temp": 0.0,
+    "top_p": 1.0
+  },
+  "usage": {
+    "input_tokens": 378481,
+    "thinking_tokens": 35577,
+    "output_tokens": 10226,
+    "cached_tokens": 58559,
+    "total_tokens": 424284,
+    "generated_tokens": 45803
+  },
+  "seed": 0,
+  "tools": {
+    "calls_by_tool": {
+      "check_board": 14,
+      "check_motif": 34,
+      "get_best_moves": 10,
+      "get_critical_line": 10,
+      "get_piece_positions": 11
+    },
+    "calls_per_position": {
+      "mean": 7.9,
+      "median": 8.0,
+      "max": 12
+    },
+    "checks_per_position": {
+      "mean": 4.8,
+      "median": 4.5,
+      "max": 8
+    },
+    "checks": {
+      "confirmed": 31,
+      "refuted": 16,
+      "error": 0
+    },
+    "claims": {
+      "right": 181,
+      "wrong": 10,
+      "unreadable": 0
+    },
+    "claims_right_pct": 94.8,
+    "claims_by_horizon": {
+      "root": {
+        "right": 40,
+        "wrong": 1,
+        "unreadable": 0,
+        "right_pct": 97.6
+      },
+      "future": {
+        "right": 141,
+        "wrong": 9,
+        "unreadable": 0,
+        "right_pct": 94.0
+      }
+    },
+    "future_plies": {
+      "mean": 5.08,
+      "median": 5,
+      "max": 10
+    },
+    "health": {
+      "calls_band": [
+        5,
+        20
+      ],
+      "positions_below_calls_band": 1,
+      "positions_above_calls_band": 0,
+      "token_band": 8000,
+      "positions_over_tokens": 0,
+      "max_generated_tokens": 6764,
+      "positions_budget_capped": 0,
+      "checks_clean_pct": 100.0
+    },
+    "checks_on_line": 42,
+    "checks_off_line": 6,
+    "checks_refused": 1,
+    "interface_faults": {},
+    "interface_faults_total": 0,
+    "chess_faults": {},
+    "chess_faults_total": 0,
+    "motifs_named": 17,
+    "motifs_unchecked": 1,
+    "motifs_unchecked_by_kind": {
+      "hanging": 1
+    },
+    "positions_with_unchecked_motif": 1,
+    "positions_verified": 10,
+    "positions_unverified": 0,
+    "positions_refuted": 8,
+    "positions_tool_error": 0,
+    "positions_fen_mismatch": 0,
+    "positions_capped": 0,
+    "positions_forced_answer": 0,
+    "positions_lost": 0
+  },
+  "playout_mode": "tool",
+  "workers": 4,
+  "thinking": "8000",
+  "max_tokens_per_position": 16000,
+  "sdk_retries": {
+    "total": 0,
+    "timeouts": 0
+  },
+  "note": "Puzzles arm of the five-tool run (see 20260821_131749). 10/10 solved. get_piece_positions is called 11 times unprompted on its first outing, which is what showed the model wanted the board rather than a way to assert it."
+}

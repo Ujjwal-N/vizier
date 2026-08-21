@@ -26,5 +26,6 @@
     "cached_tokens": 0,
     "total_tokens": 25258
   },
-  "seed": 0
+  "seed": 0,
+  "note": "gemma-31b on `smoke` after the timeout was addressed. 94.7% legal / 40% matched \u2014 the first evidence a 31B open model is competitive on legality."
 }
