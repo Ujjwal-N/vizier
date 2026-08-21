@@ -169,9 +169,11 @@ positions, regenerable). Two distinct roles kept separate:
   here, so one move never carries two different evals. `ensure_candidate_grades` folds a
   run's model moves into this column (called by `run.py`/`batch.py`/`rescore.py`).
 - **What `playout.py` adds on top**, none of it stored: `sf_top_evals(fen, n)` — one
-  multi-PV search at the grading depth that *keeps* its evals, so the caller can ask how
-  much better the best move is than the second (`sf_multipv_moves` is a ranking and throws
-  them away). `sf_position(fen, wdl=False)` skips `get_wdl_stats`, which runs its own
+  multi-PV search at the grading depth, used only to *nominate* candidates in best-first
+  order. Its evals are read by nobody and must not be used for a margin: a multi-PV score is
+  split across the PVs and is not comparable to a single-PV one, so its only caller
+  (`playout.top_moves`) re-grades every candidate through `engines.grade_moves`.
+  `sf_position(fen, wdl=False)` skips `get_wdl_stats`, which runs its own
   complete search at the same depth — 158 ms against 110 ms for the eval and best move, so
   more than half the call. `maia_moves(fen, elo)` asks at a second rating for the cost of
   two attribute assignments, since the rating is plain state on a shared loaded model.
@@ -188,7 +190,7 @@ positions, regenerable). Two distinct roles kept separate:
 - **Closing:** `sf_close()` quits the *calling thread's* engines only — a worker cannot quit an
   engine a sibling is mid-search on. Engines still open when a thread ends die with it
   (`Stockfish.__del__` sends `quit`), and any left at process exit see EOF on stdin and go.
-- **CLI:** `uv run engines.py [--dataset NAME] [--engines maia,lc0,sf,sf10] [--limit N]
+- **CLI:** `uv run engines.py [--dataset NAME] [--engines maia,lc0,sf,sf10,sf5,sf3] [--limit N]
   [--force]` — resumable and idempotent; already-complete rows are reused untouched.
 
 ### `metrics.py` — objective move metrics
@@ -224,7 +226,7 @@ half the price, but asynchronous. Two-phase:
 
 ### `generate.py` — a dataset through the playout pipeline, in parallel
 `run.py` with playouts, tool calls and N workers. An orchestrator hands positions to a thread
-pool; each worker builds its own playout (`playout.bundle`), its own prompt, and its own pair of
+pool; each worker builds its own playout (`playout.bundle`), its own prompt, and its own four
 tools closed over that playout, then calls the model itself. **There is no lock in the worker
 path** — Stockfish is per-thread and maia is the only shared engine (see `engines.py` above).
 - **Nothing is cached between runs, by design.** A playout that is never stored can never be
@@ -260,8 +262,8 @@ path** — Stockfish is per-thread and maia is the only shared engine (see `engi
   destroyed the answer: it exited still holding unanswered calls, the returned turn had no text
   part, and the run scored a parse failure with nothing pointing at the cause. `_tool_loop`
   runs the loop instead and always follows with a forced answer turn, so a position that
-  exhausts the cap answers mid-checking and flags `rounds_exhausted`. 7 of the 40 committed
-  positions ended there. `tool_calls_unanswered` still records a call the harness never
+  exhausts the cap answers mid-checking and flags `rounds_exhausted`. 9 of the 80 committed
+  tool positions ended there. `tool_calls_unanswered` still records a call the harness never
   answered, which should now be zero.
 - **Sync only, and no batch path.** The Batch API is one request in, one response out with no
   loop, so a function call comes back unanswered. The one arm that could be batched is `off`,
@@ -269,6 +271,10 @@ path** — Stockfish is per-thread and maia is the only shared engine (see `engi
   duplicated here. (Removed with it: an enqueued-token pre-flight.)
 - **`--mode {tool,off}`** — the experiment and its control. Two arms between them, `inline` and
   `hint`, were removed on 2026-08-11.
+- Args: `--dataset NAME` (required), `--model ALIAS` (default `gemma2b`), `--mode` (default
+  `tool`), `--workers N` (default 12), `--thinking {auto,minimal,low,medium,high,N}` (default
+  `8000`), `--max-tokens N` (generated tokens for a whole position across every round, default
+  `config.MAX_TOKENS_PER_POSITION` = 16,000), `--limit N`, `--seed N` (default `config.SEED`).
 - **The run reports what the model actually called** (`_tool_summary`, from
   `evaluate.tool_stats`), counted at three grains because they answer different questions.
   - **Per position** — how much checking the model chose to do: `calls_per_position` and
@@ -283,19 +289,21 @@ path** — Stockfish is per-thread and maia is the only shared engine (see `engi
     `claims: {right, wrong, unreadable}` and `claims_right_pct`. **This is the
     ChessQA board-hallucination rate measured on-distribution** — on claims the model actually
     tried to make, in the course of the task, rather than on a benchmark's — which is what
-    makes it the number this change exists to move. `puzzles-hard10` on `gemini-flash`, the two
-    committed runs: **288 right / 13 wrong — 95.7%** and **414 / 15 — 96.5%**, over 5.5 and 6.5
-    checks per position. An earlier and much smaller `medium` run read 114 / 16 — 87.7%.
+    makes it the number this change exists to move. `puzzles-hard10` on `gemini-flash`, all four
+    committed runs: **288 right / 13 wrong — 95.7%**, **414 / 15 — 96.5%**, **382 / 20 —
+    95.0%** and **187 / 17 — 91.7%**, over 5.5, 6.5, 6.8 and 5.2 checks per position. An
+    earlier and much smaller `medium` run read 114 / 16 — 87.7%.
   - **Split by horizon** (`claims_by_horizon`, `future_plies`) — the number the arm actually
     exists for. A claim about the board in front of the model and a claim about a board four
     plies out are different tasks, and lumping them hides exactly the failure these tools were
     built to catch: a model that reads the position correctly and loses it three moves later
     scores the same as one that never loses it. Recovered from the stored `args`, so it needs
     nothing recorded at request time. On `puzzles-hard10` the split is the clearest result
-    this arm has produced: **root 64/65 = 98.5%, future 50/65 = 76.9%**, at a mean of 6.2
-    plies out and a maximum of 15. The model reads the board in front of it almost perfectly
-    and loses roughly **one claim in four** a few moves out — one error at the root against
-    fifteen ahead of it, on the same positions in the same answers.
+    this arm has produced. Pooled over the four committed runs: **root 217/220 = 98.6%,
+    future 1054/1116 = 94.4%**, at a mean of 6.2 plies out and a maximum of 15. Every run
+    splits the same way — root 97.8–100%, future 91.1–96.1%. The model reads the board in
+    front of it almost perfectly and errs **four times as often** a few moves out — three
+    errors at the root against 62 ahead of it, on the same positions in the same answers.
     - What the future errors are, and they are not subtle: pawns claimed on `g2 h2 f5 g4`
       five plies out when all four squares are empty; a fork claimed on `f8` where the Black
       **king** stands; a bishop claimed on a square holding a Black knight; and, eleven plies
@@ -304,8 +312,9 @@ path** — Stockfish is per-thread and maia is the only shared engine (see `engi
       reproduced on-distribution, and every one was caught before it reached the answer.
     - Two caveats belong with this number. The model checks what it *chooses* to check, so
       these are not a random sample of its beliefs, and a claim it never made cannot be counted
-      wrong. And accuracy is not comparable across runs at different depths: root is 100% in
-      every measurement so far, and the future figure moves with how far out the model reaches.
+      wrong. And accuracy is not comparable across runs at different depths: root sits at
+      97.8% or better in every measurement so far, and the future figure moves with how far out
+      the model reaches.
   - **A notation the model gets wrong scores as a hallucination it did not have.** An early run
     read as 51 right / 17 wrong / 75.0%, which said the model was hallucinating the board once
     every four claims. It was not: most of those failures were the right piece on the right
@@ -369,12 +378,80 @@ clickable to filter the browse list.
   hosts the *same* panel as the browse tab: the markup is defined once as
   `<template id="playout-panel">` and cloned into both hosts, because Alpine has no template
   include and does not initialise `x-html` content.
-- The **Playground** tab runs the playout prompt over a dataset. Pick a dataset, a model, a
-  mode and a count, press **run**. Each result is a card: the position on a board, and beside
-  it **response** (the answer's XML rendered tag by tag), **prompt** (the exact text that
-  request carried, not a reconstruction), and **playout** (the best moves and the PGN the
-  model could get, plus the same line as a table you can click to walk the board). Nothing is
-  graded: read the answers.
+- The **Analysis** tab is an analysis board over pasted input only — no dataset, no run, no
+  grading. Paste a FEN or a PGN, walk it, read Stockfish beside it, and press **Explain** to
+  put the position in front of the current prompt and the current tools. The board sits on the
+  left and a two-tab panel beside it: **Moves & engine** is the game you pasted, **Explanation**
+  is the answer.
+  - **One board, two sessions.** The Explanation tab is its own analysis board, rooted at the
+    position that was explained and seeded with the line the model was given — so the line is
+    walkable, you can branch off it and wander, and the pasted game is exactly where you left
+    it, mid-variation and all, when you come back. Neither tab saves or restores anything on
+    the way in or out, because neither is ever written to by the other: `anSess` picks which
+    session the tab is looking at and `anRoot`/`anPath` are getter/setter pairs onto it, so
+    navigation, move input, promote, delete and the PGN writer are one copy of the code
+    serving both boards rather than two with a flag threaded through.
+  - **The paste is parsed server-side** (`viewer._import_game`, `POST /api/analysis/import`)
+    because a PGN's variations are half the reason to open one and python-chess keeps them.
+    It answers with a *tree* — `{san, uci, fen, number, white, comment, nags, children}`,
+    mainline first at every node — and the browser owns it from there. A move that will not
+    play does not fail the paste: python-chess stops that line and returns the rest, and the
+    `errors` it reports come back with the tree so a game cut twelve moves early does not
+    read as a game that ended.
+  - **The tree is the browser's**, addressed by `anPath` — a list of child indices from the
+    root, not a node reference, because Alpine proxies its data and a reference held outside
+    the tree is a different object from the one the renderer walks. Moves are made on the
+    board (cm-chessboard's move input, chess.js for legality/SAN/FEN); a move that leaves the
+    line you are on becomes a variation rather than overwriting it, and one that is already a
+    child is *followed* instead of duplicated, so walking a line you have been down does not
+    fork the tree every time. **promote** and **delete** replace a node's child list in one
+    assignment rather than splicing it — Alpine renders on mutation, and a splice-then-unshift
+    is observable halfway through.
+  - **Nodes are matched by fen** across the two libraries that write them: python-chess for an
+    imported line, chess.js for a move played here. They agree, including on the awkward part
+    — both write the en-passant square only when the capture is actually available.
+  - **Stockfish runs on whatever position is showing** (`engines.sf_analysis`, depth 18,
+    3 lines by default): the eval bar, the score, and each line's full continuation, every
+    move of which is clickable and plays that far into the tree. It is neither of `engines.py`'s
+    two roles — not a generator (its evals are read, not just its ordering) and not the grader
+    (nothing here is ever written to a sidecar). Debounced, because holding an arrow key walks
+    a line faster than a depth-18 search finishes, and cached by fen, because stepping back up
+    a line revisits every position it just came down.
+  - **Explain** is the one control in the viewer that spends money, so it never fires on
+    navigation. It runs the tool arm at `config.DEFAULT_THINKING_BUDGET`, which is
+    `generate.py`'s own default and what every committed tool run was produced with — the
+    engine is built the same way a worker builds one, `max_tokens_per_position` included.
+    Neither is a dial. Both used to be selectors here, from when the page was a place to
+    compare arms; that is `generate.py`'s job, since a comparison only means something scored
+    over a dataset. What is wanted from a button on a board is the answer the harness would
+    give for this position, and a control that can quietly make it a different answer is the
+    one thing that stops it being that. The bar prints the arm and the budget so the page
+    still says what it ran. Answers are kept keyed by fen — walk away from a position and
+    back and the answer is still there.
+  - **It streams.** A tool position is a dozen sequential round-trips over ~40 s, so
+    `/api/analysis/explain` answers as NDJSON, a line per event: `start` carries the line, the
+    reading and the exact prompt before the model is called at all (~1.5 s of engine work
+    against the model's ~40), each `round` carries the calls made so far *and the prose that
+    round produced*, then `done` carries the answer. The tab shows the model working the
+    position out as it goes — its own reasoning, round by round — rather than a spinner. Round
+    granularity is the floor: one round is one non-streamed request, and going finer would
+    mean `generate_content_stream` and reassembling a response object `_tool_loop` depends on
+    the exact shape of. `inference.OnRound` is the hook, a per-call argument rather than the
+    module-global `ROUND_HOOK`, which cannot be used by anything concurrent — the viewer
+    serves on a thread pool and two positions would overwrite each other's.
+  - **Everything the model was given, not half of it.** `get_best_moves` names a second move
+    whenever one is playable and `get_critical_line` hands over its line as well, so the tab
+    shows both moves and both playouts — and both are merged onto the Explanation board, the
+    alternative arriving as a sibling of the first move, which is what it is. Showing one of
+    them would be showing half the question the answer was written to.
+  - **The raw trace is kept**, not just shown while it runs: every round in order, the
+    reasoning it wrote, and the calls *that round* made with what came back, inline where they
+    were made. It is stored on the answer, so it survives the answer landing and is there when
+    you walk back to the position. It is not reconstructible afterwards — "the model revised
+    after reading the line" and "the model never asked" produce answers that look alike.
+    Nothing is graded: read the answers.
+  - Keys: `←`/`→` walk, `↑`/`↓` move between the variations answering one move, `Home`/`End`
+    jump to either end of the line you are in, `F` flips the board.
   - **The prompt is composed per position, in code** (`prompt.playout_prompt`), from how that
     position reads — there is no textarea. The thesis is that a model confabulates least
     around reasoning it produced itself, so it works the position out alone with as little
@@ -390,7 +467,7 @@ clickable to filter the browse list.
     then check. Where a dial has no clear reading it says nothing, which is what keeps this a
     hint rather than an instruction.
   - **line via** is the experiment, and it is now two arms. `tool` offers four calls
-    (`prompt.playout_tools`, shared with `generate.py` so the playground and a real run send
+    (`prompt.playout_tools`, shared with `generate.py` so the Analysis tab and a real run send
     the identical thing): `get_best_moves()` and `get_critical_line()` for the calculation,
     called **both, every time**, and `check_board()` / `check_motif()` for anything the model
     wants to assert, called as often as it likes.
@@ -421,10 +498,10 @@ clickable to filter the browse list.
     is available to consult. That rule outlived the arm it was written for (`hint`, which
     offered nothing to consult) and still holds, because a quiet position's line can be empty
     even where a tool is offered.
-  - The playout prompt asks for **at most two moves and no `<idea>`** — the third and fourth
-    candidates were never read, and ideas are stored by `evaluate.py` and rendered nowhere.
-    `prompt._TEMPLATE` is untouched, so existing runs stay comparable; the cost is that the
-    playout arm and the `off` arm differ in output format as well as in the line.
+  - The playout prompt asks for **at most two moves, strongest first** — the third and fourth
+    candidates were never read. The `<idea>` slots stay, as in `prompt._TEMPLATE`, which is
+    itself untouched so existing runs stay comparable; the cost is that the playout arm and the
+    `off` arm differ in output format as well as in the line.
   - The card header carries the position's reading (`sharp · one move`) and which tools were
     actually called — an answer that never asked and one that revised after reading look
     alike and mean the opposite.
@@ -479,7 +556,7 @@ clickable to filter the browse list.
       (`Qh5+` where nothing is in check). Each refuses the call and says what is wrong.
     - **`check_motif` was barely called, and the prompt was the reason.** Across the two
       measured runs it was called twice and then not at all, against 24 `check_board` calls.
-      Part of that is the corpus — `smoke` is three ordinary game positions and there is not
+      Part of that is the corpus — `smoke` is ten ordinary game positions and there is not
       much tactics in them — but not all of it: on `N7XFOnPO_59` the answer called a piece
       *undefended* in both runs without ever checking it, and `hanging` is exactly that claim.
       The cause was in `_CLAIM_RULES`, which enumerated what counts as a concrete claim — a
@@ -487,24 +564,31 @@ clickable to filter the browse list.
       skewer or a piece hanging**, so the rule did not tell the model those were claims at all.
       Both blocks now split the work explicitly: `check_board` for where the pieces are,
       `check_motif` for what they are doing to each other, with the note that the second kind
-      is the one that slips through because it reads as judgement and is not. Unmeasured since
-      the fix, and `puzzles-hard10` rather than `smoke` is the set that would test it.
+      is the one that slips through because it reads as judgement and is not. It worked: over
+      the four committed `smoke` runs `check_motif` is called 22–33 times against 29–47
+      `check_board`, and on `puzzles-hard10` 24–36 against 27–37 — a comparable rate rather
+      than a rounding error.
     - Verified against the released benchmark: **600/600** on every motif item, **300/300**
       exact-FEN on the state-tracking family (the hardest structural one, and the shape of
       this whole problem), 100/100 on check detection and capture squares. 13,950 adversarial
       calls raise nothing; all six detectors over 500 positions cost 0.22 s, which is what
       lets a worker answer these inside a model request without an engine or a lock.
-  - **Three rules on the answer** (`prompt._CLAIM_RULES` and `_ANSWER`), applying to
+  - **Four rules on the answer** (`prompt._CLAIM_RULES` and `_ANSWER`), applying to
     `<position_analysis>` as much as to the justifications — the one leak left in the last
     sweep was a rejected guess narrated in the analysis, and it went away when the rules said
     so outright.
-    1. **A concrete claim is one you checked.** A move, a capture, a check, the square a piece
-       stands on, a threat two moves out — check it first, and if the check did not bear it
-       out, drop it rather than repairing it into something adjacent.
-    2. **Check what you assert, not everything you consider.** Working a line out in your head
-       is the job; verifying every passing thought would leave no room for it.
-    3. **Short notation**, three or four plies at most, per branch and not just per answer,
-       with the rest in prose. Notation is work the reader has to redo in their head.
+    1. **Be concrete, and check what you write.** Name the square, name the piece, say what is
+       won. The tools settle facts, so specificity is what they are for rather than a risk.
+    2. **Name a motif only after `check_motif` confirmed it** — pin, fork, skewer, battery,
+       discovered or double check, hanging — and drop it if the check comes back against you
+       rather than repairing it into something adjacent. The analysis is not exempt; it is
+       where an unchecked claim is likeliest to sit.
+    3. **Judgement stays yours.** Plans, structure, weak squares, where a piece belongs,
+       whether a motif is worth playing for — no tool has a view on those. They settle what is
+       on the board; what to make of it is the job.
+    4. **Notation you were given or checked may run as long as it is useful** — quoting the
+       line is the point. **Invented notation is two or three plies at most**, and only where
+       it pins down what you mean.
     - What these replaced, and why the replacement inverts rather than loosens: the old rules
       were **only moves you were given** (nothing invented, nothing extended), **no
       conditional futures of your own**, and **no account of the revision**. All three rested
@@ -575,24 +659,26 @@ clickable to filter the browse list.
     usually the name of a square, and counting those buries the signal entirely (it reported
     26–49 "inventions" per arm and no difference between them).
   - The level is not a property of the model, so it is a `load_engine` argument rather than a
-    field on the spec, and `_pg_engines` is keyed on `(alias, level)` — one engine shared
-    across levels would run every card at whichever level was picked first. The two dials are
-    mutually exclusive at the API (400: *"You can only set only one of thinking budget and
-    thinking level"*), and the gemma models reject the level exactly as they reject the budget,
-    so a spec with `thinking_budget: None` refuses one up front with a reason.
+    field on the spec. The two dials are mutually exclusive at the API (400: *"You can only
+    set only one of thinking budget and thinking level"*), and the gemma models reject the
+    level exactly as they reject the budget, so a spec with `thinking_budget: None` refuses one
+    up front with a reason. The viewer no longer exposes either: it runs
+    `config.DEFAULT_THINKING_BUDGET`, so `_explain_engines` is keyed on the alias alone.
   - Only the API-backed aliases are offered — an mlx alias would pull a multi-GB local model
-    into the viewer on a button press. Three requests run at once; **stop** ends the run and
-    drops the cards that never started. Nothing is read from a sidecar: the line and the
-    margin are computed fresh on every request (~1 s and ~0.4 s), because a paid call must
-    not be shaped by a cached number written by an older version of this code.
+    into the viewer on a button press. One press is one request, and it is refused while one
+    is out. Nothing is read from a sidecar: the line and the margin are computed fresh on
+    every request (~1 s and ~0.4 s), because a paid call must not be shaped by a cached number
+    written by an older version of this code.
   - Tool calling is easy on this path and unavailable on the other one: `client.batches` is
     request-in/response-out with no server-side loop, so an agentic run over a whole dataset
     means one batch per turn.
+- Args: `--port N` (default 8000); it binds `127.0.0.1` only.
 - API: `GET /` (frontend), `GET /api/sources`, `GET /api/metrics?type=<puzzles|positions>`,
   `GET /api/positions?type=<puzzles|positions>`,
-  `GET /api/playout?fen=<fen>[&threshold=&branch_gap=&max_plies=&max_branches=&elo=]`,
-  `GET /api/playground`, `GET /api/playground/positions?dataset=<d>&limit=<n>`,
-  `POST /api/playground/run` `{fen, model, mode, thinking}`. The last is the only route that
+  `GET /api/playout?fen=<fen>[&threshold=&choice_margin=&branch_gap=&max_plies=&max_branches=]`,
+  `GET /api/analysis`, `POST /api/analysis/import` `{text}`,
+  `GET /api/analysis/eval?fen=<fen>[&depth=&multipv=]`,
+  `POST /api/analysis/explain` `{fen, model}` (NDJSON stream). The last is the only route that
   leaves the machine.
 
 ### `playout.py` — play a position out until it goes quiet
@@ -679,10 +765,10 @@ to be handed to a model rather than demanded from it.
     under five plies and three came back empty**; with it, exactly one is short — a puzzle that
     mates in three, which is the intended exception. Median build time goes 1.16 s → 1.67 s.
   - Forcing play past the settle point can walk into a *new* sharp phase, so the floor is not
-    simply "five more plies": one sampled position went from 1 ply to the 15-ply cap, another
-    from 2 to 11. Over 30 game positions the calm roots — the ones the floor is for — land at a
-    median of exactly 5 plies (max 8) and all stop `quiet`, so the wandering is the tail rather
-    than the rule.
+    simply "five more plies": one sampled position went from 1 ply to the cap, another from 2
+    to 11 (measured when the cap was 15). Over 30 game positions the calm roots — the ones the
+    floor is for — land at a median of exactly 5 plies (max 8) and all stop `quiet`, so the
+    wandering is the tail rather than the rule.
   - Branches keep the unmodified rule (`play(min_plies=0)`). A fork exists to show where a
     divergence *goes*; padding one past the point where the two lines have converged shows
     nothing, and every fork already sits deep inside a line that met the floor.
@@ -714,7 +800,7 @@ to be handed to a model rather than demanded from it.
   per row so the line can be stepped on a board. Move numbers are the position's real ones
   in both.
 - **The same two numbers also read the position for a model.** `character(root, margin)`
-  returns two dials driving the playground's hint (see `viewer.py` above). `calculation` is
+  returns two dials driving the Explain prompt's hint (see `viewer.py` above). `calculation` is
   `calm` when the full `is_quiet` test passes, `sharp` when the side to move is in check or
   the gap is at least `SHARP_WIN_GAP` (15), `mixed` between. Gap rather than line length,
   because a line can end early by mating: mates carry the *highest* median gap in the sidecar
@@ -780,11 +866,17 @@ to be handed to a model rather than demanded from it.
 - **A line stops at the first quiet position**, so at most one ply of it is ever quiet and
   it is the last one. Depth comes from the position, not from a floor: a sharp position plays
   until the tactic resolves, and a position that is already quiet yields an empty line.
-- Defaults: `QUIET_WIN_GAP = 5.0` percentage points, `MIN_PLIES = 5`, `MAX_PLIES = 15`. The cap is not tied to
+- Defaults: `QUIET_WIN_GAP = 5.0` percentage points, `MIN_PLIES = 5`, `MAX_PLIES = 10`. The cap is not tied to
   the search depth: `d15` is a nominal depth, not a forced-line length, and each ply gets its
-  own fresh search, so the horizon travels with the line rather than running out. It is a
-  latency choice, measured — over 75 sampled positions lines settle at a median of 5 plies
-  (p75 9, p95 25, max 32); 20 catches 92% of them, 30 would catch 99%.
+  own fresh search, so the horizon travels with the line rather than running out. Over 75
+  sampled positions lines settle at a median of 5 plies (p75 9, p95 25), and the longest puzzle
+  solution in this repo's datasets is 13 plies with 97% at 9 or shorter. **Cut from 15 to 10**
+  once the line stopped being something the model merely had and became something it has to
+  describe and check: claim accuracy falls with depth (98% about the position in front of it
+  against 93% several plies out, errors clustering at 9–15 plies), and past p75 a line is quiet
+  play nothing forces — more board to lose track of and more rounds spent checking it. 10 sits
+  just above p75 and still covers 97% of the puzzle solutions here; the cost is that the single
+  13-ply solution is now truncated, reported as unsettled rather than shown to its end.
 - Args: `<fen>`, and nothing else — it prints the diagnostic table. The thresholds are
   constants, not flags: a line built with off-contract settings is not one anything else
   here would produce.
@@ -801,7 +893,9 @@ overrides per model), the prompt-style vocabulary (`PromptStyle`, `PROMPT_STYLES
 coerces a style tag persisted in `summary.json`/`pending.json`, resolving anything missing
 or unknown to `xml`, since every run predating prompt styles was `xml`),
 `REQUEST_TIMEOUT_MS`, the tool-arm budgets (`MAX_TOKENS_PER_POSITION` for a whole position,
-`MAX_TOOL_ROUNDS` and `POSITION_DEADLINE_S` as its round and wall-clock backstops), the run
+`MAX_TOOL_ROUNDS` and `POSITION_DEADLINE_S` as its round and wall-clock backstops),
+`PRICE_PER_MTOK` (the gemini rate card that turns a run's token counts into a cost — it will
+drift, so check the page before quoting a figure), the run
 naming suffix (`TOOL_SUFFIX`, `run_label`), sampling defaults (`PLY_MIN`, `SEED`), and all data
 paths (`GAMES_DIR`, `PUZZLE_DIR`, `POSITIONS_DIR`, `LC0_DIR`, `DATA_ROOT`,
 `REGISTRY_FILE`) plus the source dataset ids (`DATASET`,
@@ -932,14 +1026,14 @@ Worth reading before quoting any of these in a write-up — several are easy to 
 
 | field | meaning |
 |---|---|
-| `input_tokens` | **summed over every round.** Each round re-sends the whole conversation, so one tool position reads ~51k. This is what the position cost, not how big the prompt was. |
+| `input_tokens` | **summed over every round.** Each round re-sends the whole conversation, so the median tool position over the 80 committed ones reads ~37.8k (per-run medians 26.9k–49.4k). This is what the position cost, not how big the prompt was. |
 | `input_tokens_first_round` | the prompt plus tool declarations — the actual prompt size. Tool arm only. |
 | `thinking_tokens` / `output_tokens` | hidden reasoning and visible answer, summed over rounds. **Gemini only**: mlx models (`gemma2b/4b`, `c1-4b`) reason inside `output_tokens` and report no split, so the two are not comparable across providers. |
 | `generated_tokens` | `thinking + output` — what `MAX_TOKENS_PER_POSITION` bounds. |
 | `total_tokens` | `input + thinking + output`. |
 | `cached_tokens` | summed over rounds. **Runs before 2026-08-18 recorded only the last round's**, understating the rate roughly 5x (4% where the true figure is ~22%); it is not recoverable from those files. |
 | `secs` | wall clock for the position, both arms, including a failed generate. |
-| `round_secs` | per-request wall clock, tool arm only. One entry per logical round *including the answering round*, so it is one longer than `tool_rounds`. Includes any SDK transport retry, whose tokens are invisible here — see `extra.sdk_retries` in `summary.json`. |
+| `round_secs` | per-request wall clock, tool arm only. One entry per logical round *including the answering round*, so it is one longer than `tool_rounds`. Includes any SDK transport retry, whose tokens are invisible here — see `sdk_retries` in `summary.json`. |
 | `tool_secs` | time inside the local checking tools. Pure python-chess, and measured in milliseconds, which is what makes the round count rather than the checking the thing that costs. |
 
 ## Tests

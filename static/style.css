@@ -9,7 +9,9 @@ body {
   display: flex;
   justify-content: center;
 }
-main { padding: 24px; max-width: 1120px; width: 100%; }
+/* Sized for a large monitor and capped rather than fluid: past this the metric tables get
+   unreadably wide rows and the analysis board's two columns drift apart. */
+main { padding: 24px; max-width: 1760px; width: 100%; }
 
 header {
   display: flex;
@@ -413,10 +415,291 @@ table.playout tr.fork .open-branch { color: #9ad0ff; }
 table.playout tr.branch td { border-left: 2px solid #4d6b8a; }
 table.playout tr.branch td.no { color: #7fa8d0; }
 
-/* Prompt playground: one editor above, one card per position below. The card is two
-   columns because the two things being compared are the prompt as sent and the answer to
-   it — reading either alone is what the page exists to avoid. */
-.pg { max-width: 1400px; }
+/* Analysis board: a paste box, then board + engine + move list, then the Explain panel.
+   The shared .pg-* rules below it are the panel's — the answer, the prompt and the line are
+   rendered exactly as the browse tab renders a generation, which is the point of sharing
+   them rather than restyling the same three things a second time. */
+.an-import {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.an-paste {
+  flex: 1 1 420px;
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: #1f1f1f;
+  color: #e6e6e6;
+  border: 1px solid #555;
+  border-radius: 6px;
+  padding: 6px 8px;
+  resize: vertical;
+  min-height: 44px;
+}
+.an-import-side { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Board track on the left, engine and move list on the right. The board is a fixed track
+   rather than a fraction: it is square, so letting it flex would resize it every time an
+   engine line got longer. */
+.an-main {
+  display: grid;
+  grid-template-columns: max-content minmax(380px, 1fr);
+  gap: 24px;
+  align-items: start;
+  margin-top: 8px;
+}
+@media (max-width: 900px) { .an-main { grid-template-columns: 1fr; } }
+.an-headline { font-size: 13px; color: #cfcfcf; margin-bottom: 8px; }
+/* Which board you are on, said where you are looking when you wonder. */
+.an-headline.explaining { color: #e0a458; }
+.an-boardrow {
+  --board: min(520px, 46vw);
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.an-board { width: var(--board); }
+/* White's share of the position, bottom-up — and top-down when the board is flipped, so
+   the bar always fills toward the side that is winning as it sits on screen. */
+.an-evalbar {
+  position: relative;
+  width: 16px;
+  height: var(--board);
+  background: #2b2b2b;
+  border: 1px solid #3a3a3a;
+  border-radius: 3px;
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+.an-evalbar-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #e8e8e8;
+  transition: height 0.2s ease;
+}
+.an-evalbar.flipped .an-evalbar-fill { bottom: auto; top: 0; }
+/* `difference` rather than a fixed colour: the number sits wherever the fill happens to
+   end, so it has to stay legible against both halves of the bar. */
+.an-evalbar-num {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 3px;
+  text-align: center;
+  font: 600 9px/1 ui-monospace, Menlo, monospace;
+  color: #fff;
+  mix-blend-mode: difference;
+}
+.an-evalbar.flipped .an-evalbar-num { bottom: auto; top: 3px; }
+.an-nav { display: flex; gap: 6px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+.an-nav .spacer { flex: 1 1 auto; }
+/* The browser's default link blue is unreadable on this background, and its visited purple
+   is worse — every link here is one you have followed before. */
+.an-nav a, .pg-label a { color: #7fb2ff; font-size: 12px; }
+/* Which way round the board is sits next to a paste box that accepts either side's
+   position, so the control that changes it says what it will do rather than hinting. */
+.an-flip {
+  font-weight: 600;
+  background: #2b3340;
+  border-color: #4a5a72;
+  color: #b9cfe8;
+}
+.an-fen {
+  margin-top: 8px;
+  font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #8a8a8a;
+  word-break: break-all;
+}
+
+.an-right { min-width: 0; }
+.an-engine {
+  border: 1px solid #3a3a3a;
+  border-radius: 8px;
+  background: #262626;
+  padding: 8px 10px;
+}
+.an-engine-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+.an-engine-head .spacer { flex: 1 1 auto; }
+/* The bar's number, given room to be read. Coloured like the bar rather than by sign
+   alone, so the two are read as one statement about the position. */
+.an-score {
+  font: 700 14px/1 ui-monospace, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+  border-radius: 5px;
+  padding: 5px 8px;
+  min-width: 58px;
+  text-align: center;
+}
+.an-score.white { background: #e8e8e8; color: #1a1a1a; }
+.an-score.black { background: #3a3a3a; color: #e6e6e6; }
+.an-score.stale { opacity: 0.35; }
+.an-evalbar.stale { opacity: 0.5; }
+.an-engine-head label { font-size: 11px; color: #9a9a9a; }
+.an-engine-head input {
+  font: inherit;
+  font-size: 11px;
+  width: 46px;
+  background: #2e2e2e;
+  color: #e6e6e6;
+  border: 1px solid #555;
+  border-radius: 5px;
+  padding: 2px 4px;
+}
+/* One line per PV. It scrolls sideways rather than wrapping: a wrapped line makes the pane
+   jump every time the engine changes its mind about a move ten plies out. */
+.an-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 0;
+  border-top: 1px solid #333;
+}
+.an-line-eval {
+  font: 600 12px/1 ui-monospace, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+  border-radius: 4px;
+  padding: 3px 5px;
+  flex: 0 0 auto;
+  min-width: 48px;
+  text-align: center;
+}
+.an-line-eval.white { background: #e8e8e8; color: #1a1a1a; }
+.an-line-eval.black { background: #3a3a3a; color: #e6e6e6; }
+.an-line-pv { overflow-x: auto; white-space: nowrap; min-width: 0; }
+.an-pv-move {
+  background: none;
+  border: none;
+  padding: 1px 2px;
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #cfcfcf;
+  cursor: pointer;
+}
+.an-pv-move:hover { background: #3a3f34; color: #fff; border-radius: 3px; }
+
+/* The move list. Mainline flush left; every variation is its own indented line directly
+   under the move it answers, which is how a PGN already reads. */
+.an-moves {
+  margin-top: 12px;
+  border: 1px solid #3a3a3a;
+  border-radius: 8px;
+  background: #262626;
+  padding: 8px 10px;
+  max-height: 340px;
+  overflow-y: auto;
+}
+.an-ml { line-height: 1.9; }
+.an-ml.var {
+  font-size: 12px;
+  color: #a8a8a8;
+  border-left: 2px solid #3d3d3d;
+  margin-left: 2px;
+}
+.an-mv {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.an-mv:hover { background: #333; }
+.an-mv.at { background: #3a3f34; color: #fff; font-weight: 600; }
+.an-mv .num { color: #7d7d7d; margin-right: 3px; }
+.an-mv.at .num { color: #b6c9a8; }
+
+/* The two boards' tabs. The panel below them changes what the *board* is showing, not just
+   what is written beside it, so they sit at the top of the column rather than buried in it. */
+.an-tabs { margin-bottom: 10px; }
+.an-explain-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.an-explain-bar label { font-size: 12px; color: #9a9a9a; }
+.an-explain-go {
+  font-weight: 600;
+  background: #33301f;
+  border-color: #6a6244;
+  color: #ffd479;
+}
+/* The answer column. Capped and scrolling rather than growing the page: the board beside it
+   is fixed, and a long explanation that pushes the page down takes the board off screen. */
+.an-answer { max-height: calc(100vh - 220px); overflow-y: auto; padding-right: 6px; }
+.an-answer .pg-section p { font-size: 13.5px; line-height: 1.65; }
+/* The line, capped rather than stretched: at full column width the move and the eval end up
+   a hand's width apart with nothing between them, which is harder to read than a narrow
+   table, not easier. */
+.an-answer-line { margin-top: 16px; }
+.an-answer-line .pg-line { max-width: 520px; }
+.an-answer-line .pg-line td.by { width: 1%; padding-right: 16px; }
+/* The two moves the model was told about, verbatim — the bytes `get_best_moves` returned. */
+.an-bestmoves {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  color: #e6e6e6;
+  margin-bottom: 8px;
+}
+/* A heading over each line, so two tables in a column are not one long table. */
+.an-line-title { margin-top: 16px; display: flex; align-items: baseline; }
+/* Before the first round lands there is nothing to show but the fact that it is running. */
+.an-waiting { font-size: 12px; color: #9a9a9a; margin-bottom: 12px; }
+/* A heartbeat, so a round that takes twenty seconds still looks alive. */
+.an-tick { color: #7fd18a; animation: an-pulse 1.4s ease-in-out infinite; }
+@keyframes an-pulse { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+
+/* The raw trace: live while the answer is written, and kept once it is. */
+.an-trace-box {
+  margin-top: 18px;
+  border: 1px solid #3a3a3a;
+  border-radius: 8px;
+  background: #262626;
+  padding: 8px 10px;
+}
+.an-trace-head { display: flex; align-items: baseline; gap: 10px; }
+.an-trace-head .spacer { flex: 1 1 auto; }
+.an-trace-head .hint { text-transform: none; letter-spacing: normal; }
+/* Capped and scrolling so a long chain of thought does not push the answer, or the board,
+   off the screen. */
+.an-trace {
+  max-height: 420px;
+  overflow-y: auto;
+  border-top: 1px solid #333;
+  padding-top: 8px;
+}
+.an-trace .tool-call { margin: 6px 0 10px; }
+.an-trace .tool-head { font-size: 11.5px; }
+.an-trace .pg-text { max-height: 150px; }
+.an-wip-round + .an-wip-round { margin-top: 10px; }
+.an-wip-n {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #6d6d6d;
+  margin-bottom: 3px;
+}
+.an-wip p {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: #a8a8a8;
+  white-space: pre-wrap;
+}
+/* What it said out loud, as against what it was thinking. */
+.an-wip p.said { color: #d8d8d8; }
+
 .pg-bar {
   display: flex;
   align-items: center;
@@ -436,38 +719,12 @@ table.playout tr.branch td.no { color: #7fa8d0; }
   padding: 3px 6px;
 }
 .pg-bar input { width: 52px; }
-.pg-results { margin-top: 16px; }
 /* How the position reads. Coloured by the calculation dial, because that is the one that
    says which instrument the model was told to trust. */
 .pg-char { border: 1px solid #444; }
 .pg-char.calm { color: #7fd18a; border-color: #3c5a41; }
 .pg-char.mixed { color: #cfcfcf; }
 .pg-char.sharp { color: #e0a458; border-color: #5c4a30; }
-.pg-card {
-  border: 1px solid #3a3a3a;
-  border-radius: 8px;
-  padding: 10px 12px;
-  margin-bottom: 12px;
-  background: #262626;
-}
-.pg-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-bottom: 8px;
-}
-.pg-head .spacer { flex: 1 1 auto; }
-/* Board left, tabbed panel right. The board is a fixed track rather than a fraction: it is
-   square, so letting it flex would resize every card as the panel's content changed. */
-.pg-body {
-  display: grid;
-  grid-template-columns: 320px minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-@media (max-width: 900px) { .pg-body { grid-template-columns: 1fr; } }
-.pg-board { width: 320px; }
 .pg-panel { min-width: 0; }
 .pg-pane { margin-top: 10px; }
 .pg-section { margin-bottom: 12px; }

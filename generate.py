@@ -15,7 +15,7 @@ costs 301 MB. There is no lock in this file.
 **How many workers.** More than the playout benchmark suggests, because most of a position is
 now spent waiting on the API rather than on an engine. See `USEFUL_WORKERS` for the measured
 curve, measured before the tool arm existed. It is a floor on what is useful now, not a
-ceiling: a tool position is ~9 sequential round-trips and runs 41.5 s at the median, so the
+ceiling: a tool position is ~9 sequential round-trips and runs 40.0 s at the median, so the
 engine is ~17% of it and the API is what a worker mostly waits on. The default is 12.
 
 **How `tool` mode works here, and why it needs nothing stored.** The worker computes the
@@ -63,7 +63,9 @@ import prepare
 import prompt
 import registry
 
-# The experiment and its control, the same two the playground offers. `off` is the harness's
+# The experiment and its control, and the only place either can be selected: the viewer's
+# Explain button used to offer the pair and now runs `tool` alone, because a comparison means
+# something scored over a dataset and nothing at all on one position. `off` is the harness's
 # own prompt with no note, no line and no tools — the number every committed run was produced
 # with, and what `tool` has to beat. Two arms between them, `inline` and `hint`, were removed
 # on 2026-08-11.
@@ -83,7 +85,7 @@ _engine: "inference.Engine | None" = None
 # the work and Amdahl caps you there; a worker inside an API call holds no engine and no lock,
 # so that bound never applied here.
 #
-# A tool position is ~9 sequential round-trips and runs 41.5 s at the median across the
+# A tool position is ~9 sequential round-trips and runs 40.0 s at the median across the
 # committed runs, which leaves the engine at ~17% of it — so 16 is conservative rather than a
 # ceiling, and this constant only drives a note. Watch the API instead: 16 workers is ~208
 # requests/min, not the ~19 this said when a position was one request. 128 concurrent sync
@@ -195,7 +197,7 @@ def _work(
         # Spending the whole position budget is a failure, not a result: the answer that comes
         # back was cut off mid-reasoning, and the row should say so rather than quietly scoring
         # a truncated answer alongside the good ones. The margin is thinner than it looks — at
-        # the 16k default, committed positions run median 5,791 and reach 14,111 — so this
+        # the 16k default, committed positions run median 4,904 and reach 14,111 — so this
         # fires on ordinary positions too, not only on spirals.
         #
         # `budget_capped` covers thinking and output together, which is what makes it a runaway
@@ -270,7 +272,7 @@ def _run_pool(
     for the rest of the run before exiting. Cancelling drops what has not started and waits
     only for the handful already in flight. That is not instant — `_stop` is checked before the
     model call and a worker already inside one cannot abandon it, so the wait is a whole
-    position: ~40 s at the median, 257 s at the worst recorded. A thread cannot be killed, and
+    position: ~40 s at the median, 404 s at the worst recorded. A thread cannot be killed, and
     `wait=False` would only move the join to interpreter shutdown, since these are not daemons.
 
     Nothing closes the workers' Stockfish processes here, deliberately. They are per-thread and
@@ -294,9 +296,12 @@ def _usage_summary(usage: dict[str, int], positions: int) -> str:
     billed ~58k input against ~6k generated in the runs this was written from. A summary that
     named only what the model produced would describe the smaller number.
 
-    `cached` is what the API served from its own prefix cache and billed at a discount. It stays
-    low by construction — implicit caching needs a 4,096-token prefix and ours is 2,031 — so it
-    is here to be watched rather than tuned.
+    `cached` is what the API served from its own prefix cache and billed at a discount. No
+    cross-position prefix ever qualifies — implicit caching needs 4,096 tokens and the invariant
+    part of ours is 2,031 — so what hits is the conversation a position grows within itself,
+    which every round re-sends. That is a real share of the bill: the `20260819_*` runs read
+    9.7-19.5% of input from cache, against 2.0-5.7% for the `20260814_*` runs, which predate
+    `inference`'s cached-token accounting fix and counted only one round of it.
     """
     if not usage or not positions:
         return "tokens: none recorded"
@@ -456,7 +461,7 @@ def main() -> None:
     #
     # 8,000 is ~8x below that runaway, which is the comparison that holds: this bounds one
     # *request*, and a position spends it many times over — at this default the committed runs
-    # show per-position thinking at median 3,770, p90 6,659, max 13,461. What bounds the
+    # show per-position thinking at median 3,498, p90 6,045, max 13,461. What bounds the
     # position is `--max-tokens`, which covers output too (see `inference._tool_loop`). The two
     # answer different questions: how deeply the model may reason on one turn, against how much
     # a whole position may cost.
@@ -473,10 +478,11 @@ def main() -> None:
     parser.add_argument(
         "--thinking",
         type=_thinking_arg,
-        default="8000",
+        default=str(config.DEFAULT_THINKING_BUDGET),
         metavar="{auto,minimal,low,medium,high,N}",
         help="how far the model may reason on one request: a level, or a "
-        "thinking-token budget as a bare number (default 8000, which "
+        f"thinking-token budget as a bare number (default "
+        f"{config.DEFAULT_THINKING_BUDGET}, which "
         "binds only on a runaway; `auto` is uncapped)",
     )
     # The position-wide ceiling on generated tokens (config.MAX_TOKENS_PER_POSITION). Exposed

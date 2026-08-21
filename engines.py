@@ -10,6 +10,8 @@ Two distinct roles, kept separate:
        - sf_multipv_moves:  Stockfish's top-N moves at a shallow fixed depth (sf10/sf5/sf3),
                        a weak-search move ranking in the same class as maia/lc0 — a
                        generator, NOT a grader.
+       - sf_analysis:  the viewer's analysis board — top-N lines with their continuations
+                       and evals at ANALYSIS_DEPTH. Read live, never stored.
   2. Grading (one Stockfish pass) — grade_moves evaluates the position *after* each
      given move (White's perspective) and attaches that {cp, mate} to the move. It
      grades the maia/lc0/sf10/sf5/sf3 moves in the dataset pass, and a run's candidate
@@ -440,6 +442,76 @@ def sf_multipv_moves(fen: str, depth: int) -> list[dict[str, object]]:
         move = chess.Move.from_uci(str(top["Move"]))
         out.append({"rank": rank, "san": board.san(move), "uci": move.uci()})
     return out
+
+
+# --- Stockfish analysis-board search -----------------------------------------
+# The multi-PV search behind the viewer's analysis board. It is neither of the two roles
+# above: not a generator (its evals are read, not just its ordering) and not the grader
+# (those numbers go in the sidecar and these never do). What separates it from both is that
+# it returns each line's *continuation* — an analysis board shows lines, not moves — and it
+# searches deeper than the shallow generators because the #1 line's eval is the number on
+# the bar. Nothing here is written anywhere; it is recomputed per position, per request.
+ANALYSIS_DEPTH = 18
+ANALYSIS_MULTIPV = 3
+
+
+def _pv_moves(board: chess.Board, pv: str) -> list[dict[str, str]]:
+    """A UCI principal variation as [{san, uci}], stopping at the first move that will not
+    play. Stockfish's PV is legal by construction, but it is also a *string* parsed here —
+    a truncated or mid-search-garbled one must shorten the line rather than raise."""
+    out: list[dict[str, str]] = []
+    walk = board.copy(stack=False)
+    for token in pv.split():
+        try:
+            move = chess.Move.from_uci(token)
+        except ValueError:
+            break
+        if move not in walk.legal_moves:
+            break
+        out.append({"san": walk.san(move), "uci": move.uci()})
+        walk.push(move)
+    return out
+
+
+def sf_analysis(
+    fen: str, *, depth: int = ANALYSIS_DEPTH, multipv: int = ANALYSIS_MULTIPV
+) -> dict[str, object]:
+    """The top `multipv` lines for `fen` at `depth`, best first: [{rank, san, uci, eval, pv}].
+
+    `eval` is {cp, mate} from White's perspective and `pv` is that line's continuation in
+    SAN, its first entry being the move itself. A multi-PV eval is not comparable to a
+    single-PV one (see `sf_top_evals`), so these belong on the board beside the line that
+    produced them and nowhere near a grade column.
+
+    A terminal position yields no lines at all; `eval` then reports the result.
+    """
+    board = chess.Board(fen)
+    if board.is_game_over():
+        return {"depth": depth, "lines": [], "eval": sf_white_eval(board)}
+    engine = _sf_multipv_engine(depth)
+    engine.send_ucinewgame_command()  # cleared hash → reproducible sequence
+    engine.set_fen_position(fen)
+    lines: list[dict[str, object]] = []
+    for rank, top in enumerate(engine.get_top_moves(multipv, verbose=True), start=1):
+        if not top.get("Move"):
+            continue
+        pv = _pv_moves(board, str(top.get("PVMoves") or top["Move"]))
+        if not pv:
+            continue
+        lines.append(
+            {
+                "rank": rank,
+                "san": pv[0]["san"],
+                "uci": pv[0]["uci"],
+                "eval": {"cp": top["Centipawn"], "mate": top["Mate"]},
+                "pv": pv,
+            }
+        )
+    return {
+        "depth": depth,
+        "lines": lines,
+        "eval": lines[0]["eval"] if lines else sf_white_eval(board),
+    }
 
 
 def close_all() -> None:

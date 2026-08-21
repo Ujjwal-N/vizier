@@ -161,9 +161,9 @@ def run_label(alias: str, playout_mode: object = None) -> str:
 # old 600s allowed once retries were enabled. This bounds one request; `POSITION_DEADLINE_S`
 # is what bounds the position those requests add up to.
 #
-# Generous against measurement rather than guessed: across 366 recorded per-request times the
-# slowest was 145s and p99 was 32.7s, none over 300s. Still well clear of the SDK's ~60s
-# default, which a thinking model blows through on a hard position (ReadTimeout).
+# Generous against measurement rather than guessed: across 675 recorded per-request times the
+# slowest was 145s and p99 was 78s by nearest rank, none over 300s. Still well clear of the
+# SDK's ~60s default, which a thinking model blows through on a hard position (ReadTimeout).
 REQUEST_TIMEOUT_MS: int = 300_000
 
 # The hard ceiling on everything one position generates — hidden reasoning and visible output
@@ -193,6 +193,17 @@ REQUEST_TIMEOUT_MS: int = 300_000
 # largest single source of parse failures in the tool arm. At 16,000 it truncates 69.
 MAX_TOKENS_PER_POSITION: int = 16_000
 
+# How far the model may reason on *one* request — the other half of the pair above, and the
+# setting every committed tool run was produced with. A budget rather than a level because a
+# level does not bound anything: it scales with how hard the model finds the task, and a
+# runaway finds it infinitely hard. `generate.py --thinking` records the measurements this
+# number comes from — the bimodal per-request spend, the runaways parked two tokens apart at
+# the API's own ceiling, and the arms either side of it, where uncapped is both slower and
+# less accurate. It lives here rather than in that argparse call because the viewer's Explain
+# button runs the same arm and has to build the same engine; two defaults for one question is
+# how the button and the workers drift apart without anyone noticing.
+DEFAULT_THINKING_BUDGET: int = 8_000
+
 # Wall clock a position may spend before the loop stops starting tool rounds — the only handle
 # on time, since MAX_TOKENS_PER_POSITION bounds what a position *generates* and a request that
 # times out generates nothing, so transport retries can burn hours without moving that count.
@@ -208,15 +219,15 @@ MAX_TOKENS_PER_POSITION: int = 16_000
 POSITION_DEADLINE_S: float = 600.0
 
 # How many tool-calling rounds one position may take. Rounds, not calls: several calls in one
-# model turn cost one round between them — though the model rarely takes that offer, at 1.04
+# model turn cost one round between them — though the model rarely takes that offer, at 1.10
 # calls per round across the recorded runs.
 #
 # A backstop, not the real bound — `MAX_TOKENS_PER_POSITION` is. It survives because each round
 # re-sends the whole conversation, so input cost grows quadratically in a way the token budget
 # does not see. Raising it to 40, with a timeout raise, made the slow tail worse rather than
 # better; a run whose median climbs near this wants a prompt fix, not a bigger number here. The
-# recorded runs median 8 rounds on both `puzzles-hard10` and `smoke`, against the 6 and 8
-# measured when this was written, and 7 of those 40 positions ended at the cap.
+# recorded runs median 7 rounds on both `puzzles-hard10` and `smoke`, against the 6 and 8
+# measured when this was written, and 9 of those 80 positions ended at the cap.
 #
 # Exhausting it costs the checking, not the answer: `_tool_loop` always follows with a forced
 # answer turn, so the position answers mid-checking and flags `rounds_exhausted`.
